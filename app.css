@@ -296,3 +296,18 @@ html.lz-on{overflow:hidden}
 .lz-cx input.ruim{color:#ff8a7a}
 .lz-sub{margin:4px 0 -2px;font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 @media (max-width:560px){.lz-tipos button{font-size:12.5px;padding:7px 8px}}
+
+/* ---------- Últimos lançamentos rápidos (aba Painéis) ---------- */
+.lanc-novo{background:transparent;border:1px solid var(--linha);color:var(--acento);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.lanc-card{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:4px 14px}
+.lanc-ol{list-style:none;margin:0;padding:0}
+.lanc-ol li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--linha)}
+.lanc-ol li:last-child{border-bottom:0}
+.lanc-logo{flex:none;width:34px;height:34px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 50%,transparent)}
+.lanc-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.lanc-tx b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lanc-tx small,.lanc-dir small{font-size:12px;color:var(--mut)}
+.lanc-dir{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.lanc-dir b{font-size:14.5px;font-variant-numeric:tabular-nums}
+.lanc-vazio{color:var(--mut);font-size:14px;margin:12px 0}
+.lanc-mais{display:block;width:100%;background:transparent;border:0;border-top:1px solid var(--linha);color:var(--acento);font:inherit;font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}

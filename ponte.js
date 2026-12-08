@@ -182,6 +182,15 @@ async function gravar(F, db, u, { destino, tipo, d }) {
 function modoLancar(F, db, u) {
   const mandarOpcoes = () => opcoes(F, db, u.uid).then(o => enviar({ estado: "ok", opcoes: o }), e => enviar({ estado: "erro", erro: e.code || e.message }));
   mandarOpcoes();
+  if (p === "financas") { // histórico dos lançamentos rápidos (fica na conta do Meu Financeiro, aparece em todos os aparelhos)
+    const hist = F.collection(db, "users", u.uid, "jarvisLancamentos");
+    F.onSnapshot(F.query(hist, F.orderBy("ts", "desc"), F.limit(20)), s => enviar({ estado: "historico", itens: s.docs.map(d => ({ id: d.id, ...d.data(), criado: undefined })) }), () => {});
+    addEventListener("message", e => {
+      if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisLog) return;
+      const x = e.data.jarvisLog;
+      F.addDoc(hist, { destino: txt(x.destino, 20), tipo: txt(x.tipo, 40), valor: num(x.valor) || 0, descricao: txt(x.descricao), data: diaOk(x.data) ? x.data : "", ts: Date.now(), criado: F.serverTimestamp() }).catch(() => {});
+    });
+  }
   addEventListener("message", e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisLancar) return;
     const pedidoL = e.data.jarvisLancar;

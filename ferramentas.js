@@ -28,6 +28,8 @@ caixa.querySelector(".ferr-lz").addEventListener("click", async () => {
   caixa.classList.remove("aberto"); bt.setAttribute("aria-expanded", false);
   (await import("./lancar.js")).abrirLancar();
 });
+// Card de últimos lançamentos rápidos na aba Painéis
+import("./lancar.js").then(m => m.iniciarHistorico()).catch(() => {});
 bt.addEventListener("click", () => {
   const aberto = caixa.classList.toggle("aberto");
   bt.setAttribute("aria-expanded", aberto);

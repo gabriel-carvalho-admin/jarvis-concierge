@@ -46,8 +46,10 @@ addEventListener("message", e => {
   const pt = pontes[k.slice(7)]; if (!pt) return;
   const m = e.data;
   if (m.estado === "salvo" || m.estado === "falhou") { espera[m.req]?.(m); delete espera[m.req]; return; }
+  if (m.estado === "historico") { historico = m.itens || []; desenharHistorico(); return; }
   pt.estado = m.estado; pt.erro = m.erro || "";
   if (m.opcoes) pt.opcoes = m.opcoes;
+  if (k === "lancar-financas") { desenharHistorico(); enviarFila(); }
   if (aberto) desenhar(true);
 });
 function ponte(nome) {
@@ -241,6 +243,7 @@ form.addEventListener("submit", async e => {
   bts.forEach(b => (b.disabled = false));
   if (r.estado !== "salvo") { msg("Não salvou: " + (r.erro === "permission-denied" ? "o painel recusou (confira o login)." : r.erro), true); return; }
   const nomeTipo = destino.tipos.find(t => t[0] === tipo)[1];
+  registrar({ destino: destino.id, tipo: nomeTipo, valor, descricao: d.descricao || d.categoria || d.grupo || "", data: d.data });
   const ok = `Salvo no ${destino.nome}: ${nomeTipo.toLowerCase()} de ${brl(valor)}.`;
   rascunho = { data: d.data };
   if (outro) { desenhar(); msg(ok); form.elements.valor?.focus(); }
@@ -257,6 +260,7 @@ async function salvarFechamento(d) {
   const r = await enviarLanc("sucoverde", { destino: "sucoverde", tipo: "fechamento", d });
   bt.disabled = false;
   if (r.estado !== "salvo") { msg("Não salvou: " + (r.erro === "permission-denied" ? "sua conta não tem permissão para fechar o caixa." : r.erro), true); return; }
+  registrar({ destino: "sucoverde", tipo: "Fechamento do dia", valor: total, descricao: d.obs || "", data: d.data });
   fechar(); avisar(`Fechamento de ${dataBR(d.data)} salvo na Suco Verde: ${brl(total)}.`);
 }
 
@@ -266,5 +270,50 @@ function avisar(t) {
   a.textContent = "✓ " + t; a.hidden = false;
   clearTimeout(avisar.t); avisar.t = setTimeout(() => (a.hidden = true), 3200);
 }
+
+// ---------- Card "Últimos lançamentos rápidos" (aba Painéis) ----------
+let historico = null;
+function registrar(x) {
+  // guarda já na tela (aparece na hora) e manda para a nuvem pela ponte do Meu Financeiro
+  historico = [{ ...x, ts: Date.now(), local: true }, ...(historico || [])].slice(0, 20); desenharHistorico();
+  filaLog.push(x); enviarFila();
+}
+const filaLog = [];
+function enviarFila() { // só manda quando a ponte do Financeiro já conectou
+  const pf = ponte("financas"); if (pf.estado !== "ok") return;
+  while (filaLog.length) pf.f.contentWindow.postMessage({ jarvisLog: filaLog.shift() }, location.origin);
+}
+const quando = ts => {
+  const d = new Date(ts), h = new Date(), ontem = new Date(h - 864e5), hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === h.toDateString()) return "hoje, " + hora;
+  if (d.toDateString() === ontem.toDateString()) return "ontem, " + hora;
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hora;
+};
+let verTodos = false;
+function desenharHistorico() {
+  const sec = document.getElementById("lanc-sec"), lista = document.getElementById("lanc-lista"); if (!sec || !lista) return;
+  const pf = pontes.financas;
+  if (historico === null) {
+    if (pf?.estado === "sem-login") { sec.hidden = false; lista.innerHTML = `<p class="lanc-vazio">Entre no Meu Financeiro neste aparelho para ver o histórico.</p>`; }
+    return;
+  }
+  sec.hidden = false;
+  if (!historico.length) { lista.innerHTML = `<p class="lanc-vazio">Nenhum lançamento rápido ainda. Toque no + e depois no 💸 para lançar.</p>`; return; }
+  const itens = verTodos ? historico : historico.slice(0, 6);
+  lista.innerHTML = `<ol class="lanc-ol">${itens.map(x => {
+    const dd = DEST.find(d => d.id === x.destino) || { nome: x.destino, cor: "#888" };
+    const desc = x.descricao ? ` · ${esc(x.descricao)}` : "";
+    const dia = x.data ? `${x.data.slice(8, 10)}/${x.data.slice(5, 7)}` : "";
+    return `<li style="--c:${dd.cor}"><span class="lz-logo lanc-logo"${dd.fundo ? ` style="background:${dd.fundo}"` : ""}>${dd.logo ? `<img src="${esc(dd.logo)}" alt="">` : ""}</span>
+      <span class="lanc-tx"><b>${esc(x.tipo)}${desc}</b><small>${esc(dd.nome)}${dia ? " · lançado para " + dia : ""}</small></span>
+      <span class="lanc-dir"><b>${brl(+x.valor || 0)}</b><small><time datetime="${new Date(x.ts).toISOString()}">${quando(x.ts)}</time></small></span></li>`;
+  }).join("")}</ol>${historico.length > 6 ? `<button type="button" class="lanc-mais">${verTodos ? "Mostrar menos" : `Ver todos (${historico.length})`}</button>` : ""}`;
+  lista.querySelectorAll("img").forEach(i => i.addEventListener("error", () => i.remove()));
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(".lanc-mais")) { verTodos = !verTodos; desenharHistorico(); }
+  if (e.target.closest(".lanc-novo")) abrirLancar();
+});
+export function iniciarHistorico() { ponte("financas"); }
 
 export function abrirLancar() { rascunho = {}; abrir(); }
