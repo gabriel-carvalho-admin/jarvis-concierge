@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.4.0";
+const VERSAO = "1.4.1";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -46,6 +46,14 @@ function desenharRecentes() {
 
 // ---------- Áreas ----------
 const normalizar = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Logo da marca; se a imagem falhar, volta para o emoji
+function logoEl(src, emoji, classe) {
+  const caixa = el("span", { class: classe, "aria-hidden": "true" });
+  const img = el("img", { src, alt: "", loading: "lazy", decoding: "async" });
+  img.addEventListener("error", () => { caixa.classList.add("sem-logo"); caixa.replaceChildren(emoji); });
+  caixa.append(img);
+  return caixa;
+}
 function desenharAreas() {
   const q = normalizar($("#busca").value.trim());
   let total = 0;
@@ -53,7 +61,7 @@ function desenharAreas() {
   const botao = (s, classe) => el("button", {
     class: classe + (s.url ? "" : " breve"), "aria-disabled": s.url ? null : "true",
     onclick: () => s.url ? abrir(s.id) : avisar("Esse painel ainda não está publicado.")
-  }, el("span", { class: "em", "aria-hidden": "true" }, s.emoji), el("span", { class: "at-txt" }, el("strong", {}, s.nome), el("small", {}, s.desc)));
+  }, s.logo ? logoEl(s.logo, s.emoji, "em em-logo") : el("span", { class: "em", "aria-hidden": "true" }, s.emoji), el("span", { class: "at-txt" }, el("strong", {}, s.nome), el("small", {}, s.desc)));
 
   // Pessoal: cards grandes, sozinho no topo
   const pessoais = window.AREAS.filter(a => a.id === "pessoal").map(a => {
@@ -68,7 +76,7 @@ function desenharAreas() {
     const lista = filtrar(a); total += lista.length; if (!lista.length) return null;
     return el("article", { class: "empresa", style: `--c:${a.cor}` },
       el("header", { class: "empresa-cab" },
-        el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
+        a.logo ? logoEl(a.logo, a.emoji, "empresa-logo") : el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
         el("div", {}, el("h3", {}, a.nome), el("p", {}, a.sub)),
         el("span", { class: "empresa-n" }, String(lista.length))),
       el("div", { class: "empresa-lista" }, ...lista.map(s => botao(s, "atalho-linha"))));
