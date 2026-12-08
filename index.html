@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis Concierge</title>
+<meta name="description" content="Todos os painéis do Gabriel num lugar só: vida pessoal e empresas.">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="inicio" class="inicio">
+  <header class="topo">
+    <div>
+      <p class="data" id="data"></p>
+      <h1 id="saudacao">Olá, Gabriel</h1>
+    </div>
+    <button id="instalar" class="instalar" hidden>Instalar</button>
+  </header>
+
+  <label class="busca">
+    <span aria-hidden="true">🔎</span>
+    <input id="busca" type="search" placeholder="Buscar painel…" autocomplete="off" aria-label="Buscar painel">
+  </label>
+
+  <section id="recentes-sec" class="recentes-sec" hidden>
+    <h2>Usados por último</h2>
+    <div id="recentes" class="recentes"></div>
+  </section>
+
+  <div id="areas"></div>
+  <p id="vazio" class="vazio" hidden>Nenhum painel com esse nome.</p>
+
+  <footer class="rodape">Jarvis Concierge · <span id="versao"></span></footer>
+</main>
+
+<section id="visor" class="visor" hidden aria-live="polite">
+  <header class="visor-barra">
+    <button id="voltar" class="ic" aria-label="Voltar para o início">‹</button>
+    <div class="visor-titulo">
+      <strong id="visor-nome"></strong>
+      <small id="visor-area"></small>
+    </div>
+    <button id="recarregar" class="ic" aria-label="Recarregar">↻</button>
+    <a id="fora" class="ic" target="_blank" rel="noopener" aria-label="Abrir fora do app">↗</a>
+  </header>
+  <div class="visor-corpo">
+    <div id="carregando" class="carregando"><span></span>Abrindo…</div>
+    <iframe id="quadro" title="Painel" allow="clipboard-write; camera; geolocation"></iframe>
+  </div>
+</section>
+
+<div id="aviso" class="aviso" hidden></div>
+
+<script src="sites.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
