@@ -22,7 +22,7 @@ window.AREAS = [
     emoji: "🎉",
     atalhos: [
       { id: "dilcar-rapido", nome: "Lançamento rápido", desc: "Entradas e saídas da Dilcar", emoji: "⚡", url: BASE + "/financas/dilcar.html" },
-      { id: "dilcar-sistema", nome: "Sistema de eventos", desc: "Agenda, orçamentos e equipe", emoji: "📅", url: null }
+      { id: "dilcar-sistema", nome: "Sistema de eventos", desc: "Agenda, orçamentos e equipe", emoji: "📅", url: "https://dilcar-eventos.web.app/" }
     ]
   },
   {
