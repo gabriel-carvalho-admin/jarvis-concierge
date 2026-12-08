@@ -9,7 +9,8 @@ const CFG = {
 const pedido = new URLSearchParams(location.search).get("p");
 const p = pedido === "casa" ? "financas" : pedido; // a casa usa a conta do Meu Financeiro (dados da ponte-ha)
 const desde = new URLSearchParams(location.search).get("desde") || "2000-01-01";
-const enviar = msg => parent.postMessage({ jarvisPonte: pedido, ...msg }, location.origin);
+const modo = new URLSearchParams(location.search).get("modo");
+const enviar = msg => parent.postMessage({ jarvisPonte: modo === "lancar" ? "lancar-" + pedido : pedido, ...msg }, location.origin);
 
 // Modo casa: fica ouvindo a energia ao vivo e o histórico, e manda cada atualização
 function ouvirCasa(F, db, uid) {
@@ -77,6 +78,103 @@ async function ler(F, db, uid) {
   throw new Error("painel desconhecido");
 }
 
+// ---------- Lançamento rápido (botão flutuante) ----------
+// Modo "lancar": manda as opções do painel (contas, categorias, projetos…) e grava o que o Jarvis pedir,
+// no mesmo formato que o próprio painel usa.
+const num = v => Math.round(Number(v) * 100) / 100;
+const txt = (v, n = 120) => String(v ?? "").trim().slice(0, n);
+const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+async function opcoes(F, db, uid) {
+  const todos = async q => (await F.getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  if (p === "financas") {
+    const u = n => F.collection(db, "users", uid, n);
+    const [contas, cartoes, categorias, projetos, movs] = await Promise.all(["contas", "cartoes", "categorias", "projetos", "movProjeto"].map(n => todos(u(n))));
+    return {
+      contas: contas.sort((a, b) => (a.ordem ?? 1e9) - (b.ordem ?? 1e9) || String(a.nome).localeCompare(b.nome)).map(c => ({ id: c.id, nome: c.nome })),
+      cartoes: cartoes.map(c => ({ id: c.id, nome: c.nome })),
+      categorias: categorias.map(c => ({ id: c.id, nome: c.nome, icone: c.icone || "", tipo: c.tipo })).sort((a, b) => a.nome.localeCompare(b.nome)),
+      projetos: projetos.map(x => ({ id: x.id, nome: x.nome, data: x.data || "", status: x.status || "" })),
+      grupos: [...new Set(movs.filter(m => m.tipo === "gasto" && m.grupo).map(m => m.grupo))].sort((a, b) => a.localeCompare(b))
+    };
+  }
+  if (p === "frutai") {
+    const s = await F.getDoc(F.doc(db, "config", "categorias"));
+    return { extras: (s.exists() && s.data().itens) || {} };
+  }
+  return {};
+}
+
+async function gravar(F, db, u, { destino, tipo, d }) {
+  const valor = num(d.valor), data = d.data;
+  if (!(valor > 0)) throw new Error("valor inválido");
+  if (!diaOk(data)) throw new Error("data inválida");
+  if (destino === "pessoal" && p === "financas") {
+    if (!["despesa", "receita"].includes(tipo)) throw new Error("tipo inválido");
+    const cartao = tipo === "despesa" && d.origem?.startsWith("k:"), id = txt(d.origem).slice(2);
+    if (!id) throw new Error("escolha a conta");
+    await F.addDoc(F.collection(db, "users", u.uid, "lancamentos"), {
+      nota: "", tipo, descricao: txt(d.descricao) || txt(d.categoriaNome) || (tipo === "despesa" ? "Despesa" : "Receita"), valor, data,
+      categoriaId: txt(d.categoriaId), subgrupo: "", contaId: cartao ? "" : id, cartaoId: cartao ? id : "", contaDestinoId: "",
+      veiculoId: "", km: "", litros: "", pessoaId: "", efetivada: cartao ? true : !!d.efetivada, recorrencia: "variavel"
+    });
+    return;
+  }
+  if (destino === "dilcar" && p === "financas") {
+    if (!["gasto", "pagamento"].includes(tipo)) throw new Error("tipo inválido");
+    if (!d.projetoId) throw new Error("escolha o projeto");
+    const g = tipo === "gasto";
+    await F.addDoc(F.collection(db, "users", u.uid, "movProjeto"), {
+      projetoId: txt(d.projetoId), tipo, descricao: txt(d.descricao) || (g ? txt(d.grupo) || "Gasto" : "Pagamento"), valor, data,
+      grupo: g ? txt(d.grupo) : "", subgrupo: "", criado: new Date().toISOString()
+    });
+    return;
+  }
+  if (destino === "sucoverde" && p === "sucoverde") {
+    const criado = F.serverTimestamp(), desc = txt(d.descricao), pag = txt(d.pagamento, 40);
+    if (tipo === "retirada") return void await F.addDoc(F.collection(db, "retiradas"), { dia: data, valor, obs: desc, por: u.email || "", criado });
+    if (!desc) throw new Error("escreva o que foi");
+    if (tipo === "venda") return void await F.addDoc(F.collection(db, "vendas"), {
+      dia: data, pagamento: pag, cliente: txt(d.cliente), obs: "Lançado pelo Jarvis", total: valor,
+      itens: [{ nome: desc, qtd: 1, unidade: "un", modo: "unid", total: valor }], criado });
+    if (tipo === "compra") return void await F.addDoc(F.collection(db, "compras"), {
+      dia: data, tipo: "avulsa", loja: txt(d.loja) || "Avulsa", pagamento: pag, obs: "Lançado pelo Jarvis", total: valor,
+      itens: [{ nome: desc, categoria: "Outros", subcategoria: "Diversos", marca: "", qtd: 1, conteudo: null, unidade: "un", modo: "unid", total: valor }], criado });
+    throw new Error("tipo inválido");
+  }
+  if (destino === "frutai" && p === "frutai") {
+    if (!["venda", "compra", "despesa", "perda"].includes(tipo)) throw new Error("tipo inválido");
+    const formas = ["dinheiro", "pix", "debito", "credito", "boleto"], forma = formas.includes(d.forma) ? d.forma : "dinheiro";
+    const ref = F.doc(db, "meses", data.slice(0, 7));
+    await F.runTransaction(db, async tx => {
+      const s = await tx.get(ref), itens = (s.exists() && s.data().itens) || {};
+      let id, obj;
+      if (tipo === "venda") { // o Frutaí guarda as vendas como total do dia por forma de pagamento: soma a esse total
+        id = "v-" + data.slice(8) + "-" + forma;
+        obj = { tipo, data, valor: num((+itens[id]?.valor || 0) + valor), forma };
+      } else {
+        id = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        obj = { tipo, data, valor, categoria: txt(d.categoria, 60) || "Outras despesas", descricao: txt(d.descricao) };
+        if (tipo !== "perda") obj.forma = forma;
+      }
+      tx.set(ref, { itens: { [id]: obj } }, { merge: true });
+    });
+    return;
+  }
+  throw new Error("destino inválido");
+}
+
+function modoLancar(F, db, u) {
+  const mandarOpcoes = () => opcoes(F, db, u.uid).then(o => enviar({ estado: "ok", opcoes: o }), e => enviar({ estado: "erro", erro: e.code || e.message }));
+  mandarOpcoes();
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisLancar) return;
+    const pedidoL = e.data.jarvisLancar;
+    gravar(F, db, u, pedidoL).then(() => { enviar({ estado: "salvo", req: pedidoL.req }); mandarOpcoes(); },
+      err => enviar({ estado: "falhou", req: pedidoL.req, erro: err.code || err.message }));
+  });
+}
+
 (async () => {
   if (!CFG[p]) return enviar({ estado: "erro", erro: "painel desconhecido" });
   try {
@@ -87,6 +185,7 @@ async function ler(F, db, uid) {
       parar();
       if (!u) return enviar({ estado: "sem-login" });
       if (pedido === "casa") return ouvirCasa(F, db, u.uid);
+      if (modo === "lancar") return modoLancar(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });

@@ -17,11 +17,17 @@ const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const caixa = document.createElement("div");
 caixa.className = "ferr";
 caixa.innerHTML = `
-  <button type="button" class="ferr-bt" aria-expanded="false" aria-label="Ferramentas" title="Notas e calculadora">+</button>
+  <button type="button" class="ferr-bt" aria-expanded="false" aria-label="Ferramentas" title="Lançar, notas e calculadora">+</button>
+  <button type="button" class="ferr-op ferr-lz" aria-label="Lançar rápido" title="Lançar rápido">💸</button>
   <button type="button" class="ferr-op" data-w="calc" aria-label="Calculadora" title="Calculadora">🧮</button>
   <button type="button" class="ferr-op" data-w="notas" aria-label="Bloco de notas" title="Bloco de notas">📝</button>`;
 document.body.append(caixa);
 const bt = caixa.querySelector(".ferr-bt");
+// Lançamento rápido: o pop-up só é carregado no primeiro toque
+caixa.querySelector(".ferr-lz").addEventListener("click", async () => {
+  caixa.classList.remove("aberto"); bt.setAttribute("aria-expanded", false);
+  (await import("./lancar.js")).abrirLancar();
+});
 bt.addEventListener("click", () => {
   const aberto = caixa.classList.toggle("aberto");
   bt.setAttribute("aria-expanded", aberto);

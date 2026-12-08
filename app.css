@@ -237,3 +237,50 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .empresa-logo.sem-logo{background:color-mix(in srgb,var(--c) 22%,transparent);font-size:22px}
 .em-logo{width:48px;height:48px;border-radius:14px;overflow:hidden;display:grid;place-items:center;flex:none;background:#fff;padding:6px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .em-logo img{width:100%;height:100%;object-fit:contain;display:block}
+
+/* ---------- Lançamento rápido (pop-up do botão flutuante) ---------- */
+.ferr-lz{font-size:20px}
+html.lz-on{overflow:hidden}
+.lz-fundo{position:fixed;inset:0;z-index:40;background:rgba(4,8,20,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
+.lz-fundo[hidden]{display:none}
+.lz{--c:var(--acento);width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border:1px solid var(--linha);border-radius:20px;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);padding:14px 16px 16px;animation:lzEntra .18s ease-out}
+@keyframes lzEntra{from{transform:translateY(12px);opacity:0}}
+.lz-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.lz-cab b{font-size:17px}
+.lz-x{width:36px;height:36px;border-radius:50%;border:0;background:var(--bg2);color:var(--txt);font-size:22px;cursor:pointer}
+.lz-dest{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.lz-dest button{--c:#888;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--linha);
+  background:var(--bg2);color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .12s,background .12s}
+.lz-dest button[aria-checked=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--bg2));color:var(--txt);box-shadow:0 0 0 1px var(--c) inset}
+.lz-logo{width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;padding:5px;box-sizing:border-box}
+.lz-logo img{width:100%;height:100%;object-fit:contain}
+.lz-tipos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.lz-tipos button{flex:1 1 auto;padding:8px 10px;border-radius:999px;border:1px solid var(--linha);background:transparent;color:var(--mut);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.lz-tipos button[aria-checked=true]{background:var(--c);border-color:var(--c);color:#0b1020}
+.lz-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lz-campo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lz-campo span{font-size:12px;color:var(--mut);font-weight:600}
+.lz-campo input,.lz-campo select{height:42px;border-radius:10px;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;padding:0 10px;min-width:0;width:100%;box-sizing:border-box}
+.lz-campo input:focus,.lz-campo select:focus{outline:none;border-color:var(--c)}
+.lz-valor,.lz-largo{grid-column:1/-1}
+.lz-valor input{height:54px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.lz-check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)}
+.lz-check input{width:18px;height:18px;accent-color:var(--c)}
+.lz-dica{margin:8px 0 0;font-size:12.5px;color:var(--mut)}
+.lz-msg{min-height:18px;margin:10px 0 0;font-size:13px;color:var(--acento)}
+.lz-msg.erro{color:#ff8a7a}
+.lz-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.lz-pri,.lz-sec{height:44px;padding:0 18px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+.lz-pri{border:0;background:var(--c);color:#0b1020;min-width:110px}
+.lz-sec{border:1px solid var(--linha);background:transparent;color:var(--txt)}
+.lz-pri:disabled,.lz-sec:disabled{opacity:.5;cursor:default}
+.lz-aviso{background:var(--bg2);border:1px solid var(--linha);border-radius:12px;padding:14px;font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.lz-ok{z-index:45}
+.lz-ok[hidden]{display:none}
+@media (max-width:560px){
+  .lz-fundo{align-items:flex-end;padding:0}
+  .lz{border-radius:20px 20px 0 0;max-height:92dvh;padding-bottom:calc(16px + var(--base))}
+  .lz-dest{gap:6px}.lz-dest button{font-size:11.5px;padding:8px 2px 6px}
+  .lz-acoes{flex-direction:column-reverse}.lz-pri,.lz-sec{width:100%}
+}
