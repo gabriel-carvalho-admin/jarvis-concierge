@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.1.1";
+const VERSAO = "1.2.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -71,10 +71,17 @@ function desenharAreas() {
 
 // ---------- Visor (abre o painel dentro do app) ----------
 function abrir(id) { location.hash = "#/p/" + id; }
+function aba(rel) {
+  $("#aba-paineis").hidden = rel; $("#aba-relatorios").hidden = !rel;
+  $("#tab-paineis").classList.toggle("on", !rel); $("#tab-relatorios").classList.toggle("on", rel);
+  $("#tab-paineis").setAttribute("aria-selected", !rel); $("#tab-relatorios").setAttribute("aria-selected", rel);
+  if (rel) import("./relatorios.js").then(m => m.mostrar());
+}
 function rota() {
+  if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba(true); return; }
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const s = m && ATALHOS[m[1]];
-  if (!s || !s.url) { fecharVisor(); return; }
+  if (!s || !s.url) { fecharVisor(); aba(false); return; }
   marcarRecente(s.id);
   $("#visor-nome").textContent = s.nome;
   $("#visor-area").textContent = s.area.nome;

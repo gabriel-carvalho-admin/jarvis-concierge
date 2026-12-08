@@ -1,6 +1,6 @@
 // Guarda a tela do Jarvis para abrir sem internet. Os painéis em si vêm sempre da rede.
-const C = "jarvis-v3";
-const ARQ = ["./", "index.html", "app.css", "app.js", "sites.js", "ferramentas.js", "flutuante.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
+const C = "jarvis-v4";
+const ARQ = ["./", "index.html", "app.css", "app.js", "sites.js", "ferramentas.js", "flutuante.js", "relatorios.js", "graficos.js", "ponte.html", "ponte.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(ARQ.map(a => new Request(a, { cache: "reload" })))).then(() => self.skipWaiting()));
 });

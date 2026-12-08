@@ -25,6 +25,12 @@
     <button id="instalar" class="instalar" hidden>Instalar</button>
   </header>
 
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <a href="#" role="tab" id="tab-paineis" class="on" aria-selected="true">Painéis</a>
+    <a href="#/relatorios" role="tab" id="tab-relatorios" aria-selected="false">Relatórios</a>
+  </nav>
+
+  <div id="aba-paineis">
   <label class="busca">
     <span aria-hidden="true">🔎</span>
     <input id="busca" type="search" placeholder="Buscar painel…" autocomplete="off" aria-label="Buscar painel">
@@ -37,6 +43,12 @@
 
   <div id="areas"></div>
   <p id="vazio" class="vazio" hidden>Nenhum painel com esse nome.</p>
+  </div>
+
+  <div id="aba-relatorios" hidden>
+    <div class="rel-topo"><span id="rel-status"></span><button id="rel-atualizar" type="button">↻ Atualizar</button></div>
+    <div class="rel-lista"></div>
+  </div>
 
   <footer class="rodape">Jarvis Concierge · <span id="versao"></span></footer>
 </main>
