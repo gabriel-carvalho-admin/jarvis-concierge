@@ -10,7 +10,7 @@ const DEST = [
   { id: "dilcar", nome: "Dilcar", ponte: "financas", logo: logo("dilcar"), cor: A.dilcar?.cor || "#a07cf0", painel: "financeiro",
     tipos: [["gasto", "Gasto do evento"], ["pagamento", "Pagamento recebido"]] },
   { id: "sucoverde", nome: "Suco Verde", ponte: "sucoverde", logo: logo("sucoverde"), fundo: A.sucoverde?.logoFundo, cor: A.sucoverde?.cor || "#3fb950", painel: "sv-financeiro",
-    tipos: [["venda", "Venda"], ["compra", "Compra"], ["retirada", "Retirada"]] },
+    tipos: [["venda", "Venda"], ["compra", "Compra"], ["retirada", "Retirada"], ["fechamento", "Fechamento do dia"]] },
   { id: "frutai", nome: "Frutaí", ponte: "frutai", logo: logo("frutai"), cor: A.frutai?.cor || "#f59e0b", painel: "fr-financeiro",
     tipos: [["venda", "Venda"], ["compra", "Compra"], ["despesa", "Despesa"], ["perda", "Perda"]] }
 ];
@@ -21,6 +21,11 @@ const FR_CATS = {
 };
 const FR_FORMAS = [["dinheiro", "Dinheiro"], ["pix", "Pix"], ["debito", "Cartão débito"], ["credito", "Cartão crédito"], ["boleto", "Boleto / a prazo"]];
 const SV_PAG = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"];
+// Campos do fechamento, na mesma ordem da tela Caixa da Suco Verde
+const SV_CX = [["dinheiro", "Dinheiro líquido", "O que ficou na gaveta"], ["compras", "Compras do dia", "Pagas com o dinheiro do caixa"], ["pix", "Pix", "Total recebido no Pix"], ["cartao", "Máquina de cartão", "Débito + crédito"]];
+const SV_PESSOAS = ["Luzinete", "Julio", "Josilandia"];
+const fmtV = n => (n ? (+n).toFixed(2).replace(".", ",") : "");
+const dataBR = d => d.slice(8, 10) + "/" + d.slice(5, 7);
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -94,7 +99,7 @@ function escolher(id) {
   caixa.style.setProperty("--c", destino.cor);
   destEl.querySelectorAll("[data-dest]").forEach(b => b.setAttribute("aria-checked", b.dataset.dest === destino.id));
   desenhar();
-  setTimeout(() => form.querySelector("[name=valor]")?.focus(), 30);
+  setTimeout(() => (form.querySelector("[name=valor]") || form.querySelector(".lz-cx input"))?.focus(), 30);
 }
 // Mantém o que já foi digitado (valor, descrição, data) ao trocar de destino ou tipo
 function guardarRascunho() {
@@ -118,6 +123,7 @@ function desenhar(soOpcoes) {
     return;
   }
   const r = rascunho, v = r.valor ?? "", desc = r.descricao ?? "", data = r.data || hoje();
+  if (destino.id === "sucoverde" && tipo === "fechamento") return desenharFechamento(tipos, o, data, pt.estado === "carregando");
   const valor = campo("Valor (R$)", `<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(v)}" required>`, "lz-valor");
   const dataC = campo("Data", `<input name="data" type="date" value="${esc(data)}" required>`);
   const descC = (rot, ph, req) => campo(rot, `<input name="descricao" autocomplete="off" placeholder="${ph}" value="${esc(desc)}"${req ? " required" : ""}>`, "lz-largo");
@@ -163,6 +169,36 @@ function desenhar(soOpcoes) {
   if (soOpcoes && document.activeElement === document.body) vi?.focus();
 }
 
+// Fechamento do dia (Suco Verde): vários valores; se o dia já tem fechamento, ele vem preenchido para corrigir
+function desenharFechamento(tipos, o, data, carregando) {
+  const ja = o.caixa?.[data], val = k => fmtV(ja && !ja.fechado ? (k.startsWith("pg-") ? ja.pagamentos?.[k.slice(3)] : ja[k]) : 0);
+  const cx = (k, rot, sub) => `<label class="lz-cx"><span><b>${rot}</b>${sub ? `<small>${sub}</small>` : ""}</span><input name="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${val(k)}"></label>`;
+  form.innerHTML = tipos + `<div class="lz-grade">
+      ${campo("Dia", `<input name="data" type="date" value="${data}" required>`)}
+      <div class="lz-total"><span>Venda bruta</span><b data-total>R$ 0,00</b></div>
+      ${ja ? `<p class="lz-dica lz-largo">${ja.fechado ? `Em ${dataBR(data)} estava marcado como "não abrimos". Salvar troca pelo fechamento abaixo.` : `O dia ${dataBR(data)} já tem fechamento salvo. Os valores abaixo são os de lá: corrija o que precisar e salve.`}</p>` : ""}
+      <div class="lz-largo lz-cxs">${SV_CX.map(([k, rot, sub]) => cx(k, rot, sub)).join("")}</div>
+      <p class="lz-sub lz-largo">Pagamentos da equipe</p>
+      <div class="lz-largo lz-cxs">${SV_PESSOAS.map(n => cx("pg-" + n, n)).join("")}</div>
+      ${campo("Observação (opcional)", `<input name="obs" autocomplete="off" value="${esc(ja?.obs || "")}">`, "lz-largo")}
+    </div>
+    ${carregando ? `<p class="lz-dica">Conectando à Suco Verde…</p>` : ""}
+    <p class="lz-msg" role="status" aria-live="polite"></p>
+    <div class="lz-acoes"><button type="submit" class="lz-pri"${carregando ? " disabled" : ""}>Salvar fechamento</button></div>`;
+  somarFechamento();
+}
+function somarFechamento() {
+  const t = form.querySelector("[data-total]"); if (!t) return;
+  let s = 0, bad = false;
+  form.querySelectorAll(".lz-cx input").forEach(i => { const n = i.value.trim() ? lerValor(i.value) : 0; if (isNaN(n) || n < 0) { bad = true; i.classList.add("ruim"); } else { s += n; i.classList.remove("ruim"); } });
+  t.textContent = brl(Math.round(s * 100) / 100);
+  return bad ? NaN : Math.round(s * 100) / 100;
+}
+form.addEventListener("input", e => { if (e.target.closest(".lz-cx")) somarFechamento(); });
+form.addEventListener("change", e => {
+  if (e.target.name === "data" && destino.id === "sucoverde" && tipo === "fechamento") { rascunho.data = e.target.value; desenhar(); }
+});
+
 function msg(t, erro) { const m = form.querySelector(".lz-msg"); if (m) { m.textContent = t; m.classList.toggle("erro", !!erro); } }
 
 fundo.addEventListener("click", e => {
@@ -185,6 +221,7 @@ form.addEventListener("submit", async e => {
   const outro = e.submitter?.name === "outro";
   const f = form.elements, d = {};
   for (const el of f) if (el.name && el.name !== "outro") d[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  if (destino.id === "sucoverde" && tipo === "fechamento") return salvarFechamento(d);
   const valor = lerValor(d.valor);
   if (!(valor > 0)) { msg("Informe um valor maior que zero, como 35,50.", true); f.valor.focus(); return; }
   if (!d.data) { msg("Escolha a data.", true); return; }
@@ -209,6 +246,19 @@ form.addEventListener("submit", async e => {
   if (outro) { desenhar(); msg(ok); form.elements.valor?.focus(); }
   else { fechar(); avisar(ok); }
 });
+
+async function salvarFechamento(d) {
+  const total = somarFechamento();
+  if (isNaN(total)) { msg("Confira o valor destacado em vermelho. Use só números, como 150,00.", true); return; }
+  if (!(total > 0)) { msg("Preencha pelo menos um valor.", true); return; }
+  if (!d.data) { msg("Escolha o dia.", true); return; }
+  for (const k of Object.keys(d)) if (k !== "data" && k !== "obs") d[k] = d[k].trim() ? lerValor(d[k]) : 0;
+  const bt = form.querySelector(".lz-pri"); bt.disabled = true; msg("Salvando…");
+  const r = await enviarLanc("sucoverde", { destino: "sucoverde", tipo: "fechamento", d });
+  bt.disabled = false;
+  if (r.estado !== "salvo") { msg("Não salvou: " + (r.erro === "permission-denied" ? "sua conta não tem permissão para fechar o caixa." : r.erro), true); return; }
+  fechar(); avisar(`Fechamento de ${dataBR(d.data)} salvo na Suco Verde: ${brl(total)}.`);
+}
 
 function avisar(t) {
   let a = document.querySelector(".lz-ok");

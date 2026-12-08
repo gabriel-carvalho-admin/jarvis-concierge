@@ -98,6 +98,11 @@ async function opcoes(F, db, uid) {
       grupos: [...new Set(movs.filter(m => m.tipo === "gasto" && m.grupo).map(m => m.grupo))].sort((a, b) => a.localeCompare(b))
     };
   }
+  if (p === "sucoverde") { // fechamentos recentes, para o pop-up mostrar o que já foi salvo no dia
+    const d = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    const cx = await todos(F.query(F.collection(db, "caixa"), F.where("dia", ">=", d)));
+    return { caixa: Object.fromEntries(cx.map(c => [c.dia, { dinheiro: c.dinheiro || 0, compras: c.compras || 0, pix: c.pix || 0, cartao: c.cartao || 0, pagamentos: c.pagamentos || {}, obs: c.obs || "", vendaBruta: c.vendaBruta || 0, fechado: !!c.fechado }])) };
+  }
   if (p === "frutai") {
     const s = await F.getDoc(F.doc(db, "config", "categorias"));
     return { extras: (s.exists() && s.data().itens) || {} };
@@ -105,7 +110,17 @@ async function opcoes(F, db, uid) {
   return {};
 }
 
+const SV_PAGAMENTOS = ["Luzinete", "Julio", "Josilandia"]; // mesmas pessoas da tela Caixa da Suco Verde
 async function gravar(F, db, u, { destino, tipo, d }) {
+  if (destino === "sucoverde" && p === "sucoverde" && tipo === "fechamento") { // igual ao "Salvar fechamento" da tela Caixa
+    if (!diaOk(d.data)) throw new Error("data inválida");
+    const v = k => { const n = num(d[k] || 0); if (!(n >= 0)) throw new Error("valor inválido"); return n; };
+    const c = { dinheiro: v("dinheiro"), compras: v("compras"), pix: v("pix"), cartao: v("cartao"), pagamentos: Object.fromEntries(SV_PAGAMENTOS.map(n => [n, v("pg-" + n)])) };
+    c.vendaBruta = num(c.dinheiro + c.compras + c.pix + c.cartao + Object.values(c.pagamentos).reduce((a, x) => a + x, 0));
+    if (!(c.vendaBruta > 0)) throw new Error("preencha pelo menos um valor");
+    await F.setDoc(F.doc(db, "caixa", d.data), { dia: d.data, obs: txt(d.obs, 500), por: u.email || "", ...c, atualizado: F.serverTimestamp() });
+    return;
+  }
   const valor = num(d.valor), data = d.data;
   if (!(valor > 0)) throw new Error("valor inválido");
   if (!diaOk(data)) throw new Error("data inválida");
