@@ -63,7 +63,7 @@ function calcSucoVerde(d, p) {
     fat: fm, fatAnt: fat(p.iniAnt, p.mesmoDiaAnt), hoje: porDia[p.h] || 0, compras: cm, resultado: fm - cm,
     dias: dias.map(x => ({ rot: x.slice(8), valores: [porDia[x] || 0], dica: dataBR(x) })),
     canais: Object.entries(canal).map(([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor),
-    meses: p.meses.map(m => fat(m + "-01", fimMes(m)))
+    ultimo: [...Object.keys(porDia), ...d.compras.map(c => c.dia)].sort().pop() || ""
   };
 }
 
@@ -130,6 +130,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function variacao(atual, antes) {
   if (!antes) return atual ? `<small class="var">sem base no mês passado</small>` : "";
+  if (!atual) return `<small class="var">nada lançado neste mês ainda</small>`;
   const v = (atual - antes) / antes, sobe = v >= 0;
   return `<small class="var ${sobe ? "bom" : "ruim"}">${sobe ? "▲" : "▼"} ${Math.abs(Math.round(v * 100))}% <span>vs mesmo período do mês passado</span></small>`;
 }
@@ -162,6 +163,7 @@ function desenharGeral(p) {
 function desenharSV(s, p) {
   const c = $("#rel-sucoverde .rel-corpo");
   c.innerHTML = `<div class="kpis">${kpi("Faturamento no mês", s.fat, variacao(s.fat, s.fatAnt), "grande")}${kpi("Hoje", s.hoje)}${kpi("Compras no mês", s.compras)}${kpi("Resultado bruto", s.resultado)}</div>
+    ${s.ultimo && s.ultimo < p.ini ? `<p class="rel-nota">📭 Ainda não há lançamentos em ${rotMes(p.ym)}. O último foi em ${dataBR(s.ultimo)}.</p>` : ""}
     <h4>Faturamento por dia · últimos 30 dias</h4><div class="g g-dias"></div>
     <h4>De onde veio o faturamento do mês</h4><div class="g-h"></div>`;
   colunas(c.querySelector(".g-dias"), { grupos: s.dias, series: [{ nome: "Faturamento", cor: EMPRESA.sucoverde }], rotulosCada: 5, destacarUltimo: true });
