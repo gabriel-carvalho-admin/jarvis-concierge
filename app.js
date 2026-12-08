@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.4.1";
+const VERSAO = "1.4.2";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -47,8 +47,8 @@ function desenharRecentes() {
 // ---------- Áreas ----------
 const normalizar = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Logo da marca; se a imagem falhar, volta para o emoji
-function logoEl(src, emoji, classe) {
-  const caixa = el("span", { class: classe, "aria-hidden": "true" });
+function logoEl(src, emoji, classe, fundo) {
+  const caixa = el("span", { class: classe, "aria-hidden": "true", style: fundo ? `background:${fundo};padding:3px` : null });
   const img = el("img", { src, alt: "", loading: "lazy", decoding: "async" });
   img.addEventListener("error", () => { caixa.classList.add("sem-logo"); caixa.replaceChildren(emoji); });
   caixa.append(img);
@@ -76,7 +76,7 @@ function desenharAreas() {
     const lista = filtrar(a); total += lista.length; if (!lista.length) return null;
     return el("article", { class: "empresa", style: `--c:${a.cor}` },
       el("header", { class: "empresa-cab" },
-        a.logo ? logoEl(a.logo, a.emoji, "empresa-logo") : el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
+        a.logo ? logoEl(a.logo, a.emoji, "empresa-logo", a.logoFundo) : el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
         el("div", {}, el("h3", {}, a.nome), el("p", {}, a.sub)),
         el("span", { class: "empresa-n" }, String(lista.length))),
       el("div", { class: "empresa-lista" }, ...lista.map(s => botao(s, "atalho-linha"))));

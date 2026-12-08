@@ -32,7 +32,7 @@ window.AREAS = [
     sub: "Lanchonete · Ceasa",
     cor: "#3fbf6a",
     emoji: "🥤",
-    logo: "logos/sucoverde.jpg",
+    logo: "logos/sucoverde.jpg", logoFundo: "#fdf3df",
     atalhos: [
       { id: "sv-painel", nome: "Painel de pedidos", desc: "Pedidos chegando agora", emoji: "📋", url: BASE + "/sucoverde/painel/" },
       { id: "sv-anotar", nome: "Anotar pedido", desc: "Pedido no balcão", emoji: "✍️", url: BASE + "/sucoverde/anotar/" },
@@ -50,7 +50,7 @@ window.AREAS = [
     sub: "Hortifrúti · Ceasa",
     cor: "#f2994a",
     emoji: "🍊",
-    logo: BASE + "/frutai/marca/frutai-logo.png",
+    logo: "logos/frutai-simbolo.png",
     atalhos: [
       { id: "fr-painel", nome: "Painel de pedidos", desc: "Pedidos, produtos e preços", emoji: "📋", url: BASE + "/frutai/painel/" },
       { id: "fr-financeiro", nome: "Financeiro", desc: "Vendas, compras e perdas", emoji: "📈", url: BASE + "/frutai/financeiro/" },
