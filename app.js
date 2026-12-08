@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.3.0";
+const VERSAO = "1.4.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -49,22 +49,34 @@ const normalizar = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 function desenharAreas() {
   const q = normalizar($("#busca").value.trim());
   let total = 0;
-  const blocos = window.AREAS.map(a => {
-    const lista = a.atalhos.filter(s => !q || normalizar(`${a.nome} ${s.nome} ${s.desc}`).includes(q));
-    total += lista.length;
-    if (!lista.length) return null;
-    return el("section", { class: "area", style: `--c:${a.cor}` },
-      el("div", { class: "area-cab" },
-        el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
-        el("div", {}, el("h3", {}, a.nome), el("p", {}, a.sub))),
-      el("div", { class: "grade" }, ...lista.map(s => el("button", {
-        class: "atalho" + (s.url ? "" : " breve"),
-        "aria-disabled": s.url ? null : "true",
-        onclick: () => s.url ? abrir(s.id) : avisar("Esse painel ainda não está publicado.")
-      }, el("span", { class: "em", "aria-hidden": "true" }, s.emoji), el("strong", {}, s.nome), el("small", {}, s.desc))))
-    );
+  const filtrar = a => a.atalhos.filter(s => !q || normalizar(`${a.nome} ${s.nome} ${s.desc}`).includes(q));
+  const botao = (s, classe) => el("button", {
+    class: classe + (s.url ? "" : " breve"), "aria-disabled": s.url ? null : "true",
+    onclick: () => s.url ? abrir(s.id) : avisar("Esse painel ainda não está publicado.")
+  }, el("span", { class: "em", "aria-hidden": "true" }, s.emoji), el("span", { class: "at-txt" }, el("strong", {}, s.nome), el("small", {}, s.desc)));
+
+  // Pessoal: cards grandes, sozinho no topo
+  const pessoais = window.AREAS.filter(a => a.id === "pessoal").map(a => {
+    const lista = filtrar(a); total += lista.length; if (!lista.length) return null;
+    return el("section", { class: "secao" },
+      el("h2", {}, "Pessoal"),
+      el("div", { class: "pessoal-grade", style: `--c:${a.cor}` }, ...lista.map(s => botao(s, "atalho atalho-grande"))));
   }).filter(Boolean);
-  $("#areas").replaceChildren(...blocos);
+
+  // Empresas: um card por empresa, lado a lado
+  const empresas = window.AREAS.filter(a => a.id !== "pessoal").map(a => {
+    const lista = filtrar(a); total += lista.length; if (!lista.length) return null;
+    return el("article", { class: "empresa", style: `--c:${a.cor}` },
+      el("header", { class: "empresa-cab" },
+        el("div", { class: "area-ic", "aria-hidden": "true" }, a.emoji),
+        el("div", {}, el("h3", {}, a.nome), el("p", {}, a.sub)),
+        el("span", { class: "empresa-n" }, String(lista.length))),
+      el("div", { class: "empresa-lista" }, ...lista.map(s => botao(s, "atalho-linha"))));
+  }).filter(Boolean);
+
+  $("#areas").replaceChildren(...pessoais, ...(empresas.length ? [el("section", { class: "secao" },
+    el("div", { class: "secao-cab" }, el("h2", {}, "Empresas"), el("small", { class: "dica-deslize" }, "deslize para o lado ›")),
+    el("div", { class: "empresas" }, ...empresas))] : []));
   $("#vazio").hidden = total > 0;
   desenharRecentes();
 }

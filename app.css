@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
-.inicio{max-width:980px;margin:0 auto;padding:calc(20px + var(--topo)) 18px calc(28px + var(--base))}
+.inicio{max-width:1200px;margin:0 auto;padding:calc(20px + var(--topo)) 18px calc(28px + var(--base))}
 .topo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
 .data{margin:0 0 2px;color:var(--mut);font-size:14px}
 h1{margin:0;font-size:28px;letter-spacing:-.02em}
@@ -193,3 +193,41 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .ap-temp{display:flex;align-items:center;justify-content:center;gap:14px;padding:0 12px 10px}
 .ap-temp button{width:36px;height:36px;border-radius:50%;border:1px solid var(--linha);background:var(--card);font-size:20px;cursor:pointer}
 .ap-temp b{font-size:18px;font-variant-numeric:tabular-nums}
+
+/* ---------- Painéis: Pessoal e Empresas ---------- */
+.secao{margin-bottom:26px}
+.secao-cab{display:flex;align-items:baseline;justify-content:space-between}
+.dica-deslize{color:var(--mut);font-size:12px;display:none}
+.pessoal-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.atalho-grande{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px 18px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,var(--card)),var(--card))}
+.atalho-grande .em{font-size:30px}
+.atalho-grande .at-txt,.atalho-linha .at-txt{display:flex;flex-direction:column;min-width:0}
+.atalho-grande strong{font-size:17px}
+.atalho .at-txt{display:flex;flex-direction:column;gap:4px}
+.empresas{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
+.empresa{background:var(--card);border:1px solid var(--linha);border-top:3px solid var(--c);border-radius:18px;padding:14px;min-width:0}
+.empresa-cab{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.empresa-cab h3{margin:0;font-size:18px}.empresa-cab p{margin:0;color:var(--mut);font-size:13px}
+.empresa-cab>div:nth-child(2){flex:1;min-width:0}
+.empresa-n{color:var(--mut);font-size:12px;background:var(--bg2);border-radius:999px;padding:2px 9px}
+.empresa-lista{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.atalho-linha{display:flex;align-items:center;gap:10px;text-align:left;background:var(--bg2);border:1px solid var(--linha);
+  border-radius:12px;padding:10px;cursor:pointer;min-width:0;transition:border-color .12s,background .12s}
+.atalho-linha:hover{border-color:color-mix(in srgb,var(--c) 60%,var(--linha));background:var(--card2)}
+.atalho-linha:active{transform:scale(.98)}
+.atalho-linha:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.atalho-linha .em{font-size:20px;flex:none}
+.atalho-linha strong{font-size:13.5px;line-height:1.25}
+.atalho-linha small{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:2px}
+.atalho-linha.breve{opacity:.55}
+.atalho-linha.breve small::after{content:" · em breve"}
+@media (max-width:699px){
+  .dica-deslize{display:inline}
+  .empresas{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px 6px;scrollbar-width:none}
+  .empresas::-webkit-scrollbar{display:none}
+  .empresa{flex:0 0 86%;scroll-snap-align:center}
+  .atalho-linha{padding:10px 8px;gap:8px}
+  .atalho-linha small{display:none}
+}
+@media (min-width:1000px){.empresas{grid-template-columns:repeat(3,1fr)}}
