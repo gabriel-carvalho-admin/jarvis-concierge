@@ -28,6 +28,7 @@
   <nav class="abas" role="tablist" aria-label="Seções">
     <a href="#" role="tab" id="tab-paineis" class="on" aria-selected="true">Painéis</a>
     <a href="#/relatorios" role="tab" id="tab-relatorios" aria-selected="false">Relatórios</a>
+    <a href="#/casa" role="tab" id="tab-casa" aria-selected="false">Casa</a>
   </nav>
 
   <div id="aba-paineis">
@@ -48,6 +49,11 @@
   <div id="aba-relatorios" hidden>
     <div class="rel-topo"><span id="rel-status"></span><button id="rel-atualizar" type="button">↻ Atualizar</button></div>
     <div class="rel-lista"></div>
+  </div>
+
+  <div id="aba-casa" hidden>
+    <div id="casa-corpo" class="rel-lista"><div class="rel"><div class="rel-esq"><span></span><span></span><span></span></div></div></div>
+    <p class="rel-nota casa-rodape">Dados do Home Assistant enviados pela ponte do notebook. <button id="casa-trocar-ha" type="button" class="link">Trocar endereço do Home Assistant</button></p>
   </div>
 
   <footer class="rodape">Jarvis Concierge · <span id="versao"></span></footer>

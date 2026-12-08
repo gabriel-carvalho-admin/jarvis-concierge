@@ -149,3 +149,47 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .g-trilho{height:8px;border-radius:4px;background:var(--bg2)}
 .g-preenche{height:100%;border-radius:4px}.g-preenche.neg{background:#eb6263}
 .g-vazio{color:var(--mut);font-size:13px;margin:4px 0}
+
+/* ---------- Casa ---------- */
+.pulso{display:inline-block;width:8px;height:8px;border-radius:50%;background:#53c556;margin-right:6px;box-shadow:0 0 0 0 rgba(83,197,86,.6);animation:pulso 1.6s infinite}
+@keyframes pulso{70%{box-shadow:0 0 0 8px rgba(83,197,86,0)}100%{box-shadow:0 0 0 0 rgba(83,197,86,0)}}
+.fluxo{display:flex;align-items:stretch;gap:6px}
+.fluxo .no{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--linha);border-top:3px solid var(--c);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.fluxo .no span{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fluxo .no b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fluxo .no small{font-size:11.5px;color:var(--mut)}
+.fluxo .seta{align-self:center;color:var(--mut);font-size:18px}
+@media (max-width:520px){.fluxo{flex-direction:column}.fluxo .seta{transform:rotate(90deg);margin:-4px auto}}
+.fases{display:grid;gap:10px}
+.casa-rodape{text-align:center;margin-top:14px}
+.link{background:none;border:0;color:var(--acento);cursor:pointer;font-size:12.5px;padding:0;text-decoration:underline}
+#aba-casa .rel-lista{grid-template-columns:1fr}
+@media (min-width:900px){#aba-casa .rel-lista{grid-template-columns:1fr 1fr}#aba-casa .casa-vivo{grid-column:1/-1}}
+.casa-grupo{display:contents}
+#casa-aparelhos{grid-column:1/-1;min-width:0}
+.ap-busca{height:42px;margin-bottom:12px}
+.ap-grupo{border-top:1px solid var(--linha);padding:4px 0}
+.ap-grupo summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:10px 2px;font-weight:600;font-size:15px}
+.ap-grupo summary::-webkit-details-marker{display:none}
+.ap-grupo summary::after{content:"›";color:var(--mut);transition:transform .15s;margin-left:8px}
+.ap-grupo[open] summary::after{transform:rotate(90deg)}
+.ap-grupo summary span{margin-left:auto;color:var(--mut);font-size:12px;font-weight:500;background:var(--bg2);border-radius:999px;padding:2px 8px}
+.ap-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:2px 0 12px}
+.ap{position:relative;background:var(--bg2);border:1px solid var(--linha);border-radius:14px;transition:border-color .15s,background .15s}
+.ap.on{background:color-mix(in srgb,var(--acento) 12%,var(--bg2));border-color:color-mix(in srgb,var(--acento) 55%,var(--linha))}
+.ap.pend{opacity:.7}.ap.pend .ap-txt small{color:var(--acento)}
+.ap.indisp{opacity:.45}
+.ap-bt{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:12px 34px 12px 12px;cursor:pointer;min-height:64px}
+.ap-bt:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:14px}
+.ap-ic{font-size:22px;flex:none}
+.ap-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.ap-txt b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-txt small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-chave{flex:none;width:34px;height:20px;border-radius:999px;background:var(--linha);position:relative;transition:background .15s}
+.ap-chave i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cfd6ee;transition:transform .15s}
+.ap.on .ap-chave{background:var(--acento)}.ap.on .ap-chave i{transform:translateX(14px);background:#06201c}
+.ap-fav{position:absolute;top:4px;right:4px;background:none;border:0;color:var(--mut);font-size:15px;cursor:pointer;padding:4px;line-height:1}
+.ap-fav.on{color:#d28e05}
+.ap-temp{display:flex;align-items:center;justify-content:center;gap:14px;padding:0 12px 10px}
+.ap-temp button{width:36px;height:36px;border-radius:50%;border:1px solid var(--linha);background:var(--card);font-size:20px;cursor:pointer}
+.ap-temp b{font-size:18px;font-variant-numeric:tabular-nums}

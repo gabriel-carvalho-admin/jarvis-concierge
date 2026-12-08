@@ -43,16 +43,16 @@ function teto(max) {
  * Colunas (uma ou mais séries lado a lado), um único eixo em reais.
  * grupos: [{ rot, valores: [n, ...], dica? }], series: [{ nome, cor }]
  */
-export function colunas(alvo, { grupos, series, altura = 170, rotulosCada = 1, destacarUltimo = false }) {
+export function colunas(alvo, { grupos, series, altura = 170, rotulosCada = 1, destacarUltimo = false, fmt = brl, fmtEixo = brlCurto }) {
   alvo.replaceChildren();
-  const W = Math.max(280, alvo.clientWidth || 320), H = altura, eL = 46, eB = 22, eT = 8;
+  const W = Math.max(280, alvo.clientWidth || 320), H = altura, eL = 52, eB = 22, eT = 8;
   const max = teto(Math.max(0, ...grupos.flatMap(g => g.valores)));
   const pw = W - eL - 4, ph = H - eB - eT, gw = pw / grupos.length;
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", class: "g-svg" });
   for (let i = 0; i <= 2; i++) {
     const v = (max / 2) * i, y = eT + ph - (v / max) * ph;
     s.append(svg("line", { x1: eL, x2: W - 4, y1: y, y2: y, class: i ? "g-grade" : "g-base" }));
-    const t = svg("text", { x: eL - 6, y: y + 4, "text-anchor": "end", class: "g-eixo" }); t.textContent = brlCurto(v); s.append(t);
+    const t = svg("text", { x: eL - 6, y: y + 4, "text-anchor": "end", class: "g-eixo" }); t.textContent = fmtEixo(v); s.append(t);
   }
   const n = series.length, gap = 2, bwTot = Math.min(gw * 0.72, 22 * n + gap * (n - 1)), bw = (bwTot - gap * (n - 1)) / n;
   grupos.forEach((g, i) => {
@@ -68,7 +68,7 @@ export function colunas(alvo, { grupos, series, altura = 170, rotulosCada = 1, d
     }
     const hit = svg("rect", { x: eL + i * gw, y: eT, width: gw, height: ph, fill: "transparent" });
     s.append(hit);
-    const html = `<b>${esc(g.dica || g.rot)}</b>` + g.valores.map((v, k) => `<div><i style="background:${series[k].cor}"></i>${n > 1 ? esc(series[k].nome) + ": " : ""}${brl(v)}</div>`).join("");
+    const html = `<b>${esc(g.dica || g.rot)}</b>` + g.valores.map((v, k) => `<div><i style="background:${series[k].cor}"></i>${n > 1 ? esc(series[k].nome) + ": " : ""}${fmt(v)}</div>`).join("");
     ligarDica(hit, html, on => barras.forEach(b => b.classList.toggle("g-on", on)));
   });
   alvo.append(s);

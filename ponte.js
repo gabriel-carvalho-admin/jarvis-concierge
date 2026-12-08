@@ -6,9 +6,31 @@ const CFG = {
   sucoverde: { apiKey: "AIzaSyDOdi8WnCynNGPQi0s08ob5QJl9W3CGHqc", authDomain: "suco-verde.firebaseapp.com", projectId: "suco-verde", storageBucket: "suco-verde.firebasestorage.app", messagingSenderId: "345198016751", appId: "1:345198016751:web:343425cca053bee91bc31a" },
   frutai: { apiKey: "AIzaSyDa64yQm3mlngb730eEmJNnRHk6xnbOGfY", authDomain: "frutai-c468e.firebaseapp.com", projectId: "frutai-c468e", storageBucket: "frutai-c468e.firebasestorage.app", messagingSenderId: "769992603459", appId: "1:769992603459:web:f0ec902404ce33eced61f6" }
 };
-const p = new URLSearchParams(location.search).get("p");
+const pedido = new URLSearchParams(location.search).get("p");
+const p = pedido === "casa" ? "financas" : pedido; // a casa usa a conta do Meu Financeiro (dados da ponte-ha)
 const desde = new URLSearchParams(location.search).get("desde") || "2000-01-01";
-const enviar = msg => parent.postMessage({ jarvisPonte: p, ...msg }, location.origin);
+const enviar = msg => parent.postMessage({ jarvisPonte: pedido, ...msg }, location.origin);
+
+// Modo casa: fica ouvindo a energia ao vivo e o histórico, e manda cada atualização
+function ouvirCasa(F, db, uid) {
+  const u = (...c) => F.collection(db, "users", uid, ...c);
+  const dados = { vivo: null, horas: [], dias: [], aparelhos: null };
+  const mandar = () => enviar({ estado: "ok", dados });
+  const erro = e => enviar({ estado: "erro", erro: e.code || e.message });
+  F.onSnapshot(F.doc(db, "users", uid, "config", "energiaAoVivo"), s => { dados.vivo = s.exists() ? s.data() : null; mandar(); }, erro);
+  F.onSnapshot(F.doc(db, "users", uid, "config", "casaEstados"), s => { dados.aparelhos = s.exists() ? s.data() : null; mandar(); }, () => {});
+  // Pedidos vindos da aba Casa: avisar que está aberta e mandar comandos para a ponte do notebook
+  const ativo = () => F.setDoc(F.doc(db, "users", uid, "config", "casaAtivo"), { ts: Date.now() }).catch(() => {});
+  ativo(); setInterval(ativo, 2 * 60 * 1000);
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisComando) return;
+    const { id, acao, valor } = e.data.jarvisComando;
+    F.addDoc(u("casaComandos"), { id: String(id), acao: String(acao), ...(valor != null ? { valor: Number(valor) } : {}), ts: Date.now() })
+      .then(() => enviar({ estado: "comando-ok", id }), err => enviar({ estado: "comando-erro", id, erro: err.code || err.message }));
+  });
+  F.onSnapshot(F.query(u("energiaHist"), F.orderBy("t", "desc"), F.limit(48)), s => { dados.horas = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
+  F.onSnapshot(F.query(u("energiaDia"), F.where(F.documentId(), ">=", desde)), s => { dados.dias = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
+}
 
 async function ler(F, db, uid) {
   const todos = async q => (await F.getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -64,6 +86,7 @@ async function ler(F, db, uid) {
     const parar = U.onAuthStateChanged(auth, async u => {
       parar();
       if (!u) return enviar({ estado: "sem-login" });
+      if (pedido === "casa") return ouvirCasa(F, db, u.uid);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });
