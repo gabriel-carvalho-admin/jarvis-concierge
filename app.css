@@ -71,3 +71,28 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 
 @media (min-width:700px){h1{font-size:34px}.grade{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Ferramentas flutuantes (notas e calculadora) ---------- */
+:root{--card-f:var(--card);--ink:var(--txt);--line:var(--linha);--pri:#5eead4;--pri-ink:#06201c}
+#flut{position:fixed;inset:0;pointer-events:none;z-index:35}#flut>*{pointer-events:auto}
+.fwin{position:fixed;background:var(--card-f);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;max-width:96vw;max-height:80vh;touch-action:none}
+.fwin.arr{opacity:.92;box-shadow:0 14px 40px rgba(0,0,0,.38)}.fwin.fixa{border-color:var(--pri)}
+.fwin header{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 12px;background:color-mix(in srgb,var(--pri) 9%,var(--card-f));cursor:grab;user-select:none;border-bottom:1px solid var(--line)}.fwin.fixa header{cursor:default}
+.fwin .ft{flex:1;font-weight:700;font-size:14px}.fwin header button{border:0;background:transparent;font-size:13px;font-weight:600;padding:5px 8px;border-radius:8px;cursor:pointer;color:inherit}.fwin header .fpin.on{background:var(--pri);color:var(--pri-ink)}
+.fcorpo{display:flex;flex-direction:column;flex:1;min-height:0;padding:10px;gap:8px;touch-action:auto}
+.fnota{flex:1;min-height:180px;width:100%;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg2);color:inherit;font:inherit;font-size:14px;line-height:1.45}
+.fnb{display:flex;gap:8px;align-items:center}.fnb button{border:1px solid var(--line);background:var(--bg2);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;color:inherit}.fcont{margin-left:auto;font-size:11px;color:var(--mut)}
+.fhist{min-height:16px;text-align:right;font-size:12px;color:var(--mut);word-break:break-all}.fdisp{width:100%;height:46px;text-align:right;font-size:24px;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg2);color:inherit}.fdisp.erro{border-color:#d9483b;color:#d9483b}
+.fkeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fkeys button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);font-size:18px;font-weight:600;cursor:pointer;color:inherit}
+.fkeys .op{background:color-mix(in srgb,var(--pri) 14%,var(--bg2));color:var(--pri)}.fkeys .eq{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}.fkeys .fn{color:#d9483b}
+#flut{z-index:30}
+.ferr{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + var(--base));z-index:25;display:flex;flex-direction:column-reverse;align-items:center;gap:10px}
+.ferr-bt{width:56px;height:56px;border-radius:50%;border:0;background:var(--acento);color:#06201c;font-size:26px;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);display:grid;place-items:center;transition:transform .15s}
+.ferr.aberto .ferr-bt{transform:rotate(45deg)}
+.ferr-op{width:46px;height:46px;border-radius:50%;border:1px solid var(--linha);background:var(--card2);font-size:21px;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.4);display:none;place-items:center}
+.ferr.aberto .ferr-op{display:grid}
+.ferr-op.on{border-color:var(--acento);background:color-mix(in srgb,var(--acento) 22%,var(--card2))}
+.ferr-bt:focus-visible,.ferr-op:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.inicio{padding-bottom:calc(96px + var(--base))}

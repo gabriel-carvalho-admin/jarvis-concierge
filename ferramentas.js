@@ -1,0 +1,49 @@
+// Botão flutuante com o bloco de notas e a calculadora.
+// As notas são as mesmas do Meu Financeiro: se você já entrou no Financeiro neste aparelho,
+// o Jarvis usa a mesma conta e sincroniza com a nuvem; senão, ficam salvas só neste aparelho.
+import { iniciarFlutuantes, sincronizarNotas } from "./flutuante.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBmFTUgIvcMGA9A4B5Py6Rw3SIO7F9E2w0",
+  authDomain: "financas-gabriel-carvalho.firebaseapp.com",
+  projectId: "financas-gabriel-carvalho",
+  storageBucket: "financas-gabriel-carvalho.firebasestorage.app",
+  messagingSenderId: "986463923028",
+  appId: "1:986463923028:web:741ca828cfba9bba4bf6c1"
+};
+const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
+
+// ---------- Botão flutuante ----------
+const caixa = document.createElement("div");
+caixa.className = "ferr";
+caixa.innerHTML = `
+  <button type="button" class="ferr-bt" aria-expanded="false" aria-label="Ferramentas" title="Notas e calculadora">+</button>
+  <button type="button" class="ferr-op" data-w="calc" aria-label="Calculadora" title="Calculadora">🧮</button>
+  <button type="button" class="ferr-op" data-w="notas" aria-label="Bloco de notas" title="Bloco de notas">📝</button>`;
+document.body.append(caixa);
+const bt = caixa.querySelector(".ferr-bt");
+bt.addEventListener("click", () => {
+  const aberto = caixa.classList.toggle("aberto");
+  bt.setAttribute("aria-expanded", aberto);
+});
+
+// ---------- Notas na nuvem (conta do Meu Financeiro) ----------
+async function conectar() {
+  try {
+    const [app, A, F] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-firestore.js")]);
+    const a = app.initializeApp(firebaseConfig);
+    const auth = A.getAuth(a), db = F.getFirestore(a);
+    let parar = null;
+    A.onAuthStateChanged(auth, u => {
+      if (parar) { parar(); parar = null; }
+      if (!u) { iniciarFlutuantes({}); return; }
+      const ref = F.doc(db, "users", u.uid, "config", "notas");
+      iniciarFlutuantes({ gravar: o => F.setDoc(ref, o) });
+      parar = F.onSnapshot(ref, s => sincronizarNotas(s.exists() ? s.data() : null, true), () => {});
+    });
+  } catch (e) { /* sem internet: segue só com as notas deste aparelho */ }
+}
+
+// Mostra as ferramentas na hora (modo local) e liga a nuvem em seguida
+iniciarFlutuantes({});
+conectar();
