@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.7.2";
+const VERSAO = "1.8.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);

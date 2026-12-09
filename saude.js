@@ -23,7 +23,7 @@ const MED = [
 const MEDI = Object.fromEntries(MED.map(m => [m[0], m]));
 
 // ---------- Ponte ----------
-let pt = null, estado = "carregando", erro = "", perfil = {}, medicoes = [], reqN = 0;
+let pt = null, estado = "carregando", erro = "", perfil = {}, medicoes = [], habitos = [], reqN = 0;
 const espera = {};
 function ponte() {
   if (pt) return;
@@ -35,7 +35,7 @@ addEventListener("message", e => {
   const m = e.data;
   if (m.estado === "salvo" || m.estado === "falhou") { espera[m.req]?.(m); delete espera[m.req]; return; }
   estado = m.estado; erro = m.erro || "";
-  if (m.dados) { perfil = m.dados.perfil || {}; medicoes = (m.dados.medicoes || []).filter(x => x.peso > 0).sort((a, b) => (b.data + (b.hora || "")).localeCompare(a.data + (a.hora || ""))); }
+  if (m.dados) { habitos = m.dados.habitos || []; perfil = m.dados.perfil || {}; medicoes = (m.dados.medicoes || []).filter(x => x.peso > 0).sort((a, b) => (b.data + (b.hora || "")).localeCompare(a.data + (a.hora || ""))); }
   desenhar(); avisarInicio();
 });
 function pedir(acao, d) {
@@ -48,7 +48,7 @@ function pedir(acao, d) {
 }
 function avisarInicio() {
   const u = medicoes[0];
-  dispatchEvent(new CustomEvent("jarvis:saude", { detail: { medicoes, dias: u ? Math.round((deIso(hoje()) - deIso(u.data)) / 864e5) : null } }));
+  dispatchEvent(new CustomEvent("jarvis:saude", { detail: { estado, perfil, habitos, medicoes, dias: u ? Math.round((deIso(hoje()) - deIso(u.data)) / 864e5) : null } }));
 }
 
 // ---------- Cálculos ----------
@@ -508,3 +508,4 @@ document.addEventListener("click", async e => {
 let largura = 0;
 addEventListener("resize", () => { const a = $("#sd-graf"); if (a && Math.abs(a.clientWidth - largura) > 30) { largura = a.clientWidth; grafico(); } });
 export function mostrar() { ponte(); desenhar(); }
+export function salvarHabito(d) { ponte(); return pedir("habito", d); }

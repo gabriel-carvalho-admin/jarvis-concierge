@@ -23,13 +23,17 @@ function ouvirCasa(F, db, uid) {
   F.onSnapshot(F.doc(db, "users", uid, "config", "casaEstados"), s => { dados.aparelhos = s.exists() ? s.data() : null; mandar(); }, () => {});
   // Pedidos vindos da aba Casa: avisar que está aberta e mandar comandos para a ponte do notebook
   const ativo = () => F.setDoc(F.doc(db, "users", uid, "config", "casaAtivo"), { ts: Date.now() }).catch(() => {});
-  ativo(); setInterval(ativo, 2 * 60 * 1000);
+  // modo leve (card da aba Início): não pede leitura rápida à ponte do notebook, só quando você toca num aparelho
+  const leve = new URLSearchParams(location.search).get("leve") === "1";
+  if (!leve) { ativo(); setInterval(ativo, 2 * 60 * 1000); }
   addEventListener("message", e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisComando) return;
     const { id, acao, valor } = e.data.jarvisComando;
+    if (leve) ativo();
     F.addDoc(u("casaComandos"), { id: String(id), acao: String(acao), ...(valor != null ? { valor: Number(valor) } : {}), ts: Date.now() })
       .then(() => enviar({ estado: "comando-ok", id }), err => enviar({ estado: "comando-erro", id, erro: err.code || err.message }));
   });
+  if (leve) return;
   F.onSnapshot(F.query(u("energiaHist"), F.orderBy("t", "desc"), F.limit(48)), s => { dados.horas = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
   F.onSnapshot(F.query(u("energiaDia"), F.where(F.documentId(), ">=", desde)), s => { dados.dias = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
 }
@@ -189,6 +193,9 @@ function modoSaude(F, db, u) {
   const mandar = () => enviar({ estado: "ok", dados });
   F.onSnapshot(perfil, s => { dados.perfil = s.exists() ? s.data() : {}; mandar(); }, e => enviar({ estado: "erro", erro: e.code || e.message }));
   F.onSnapshot(F.query(col, F.orderBy("data", "desc"), F.limit(400)), s => { dados.medicoes = s.docs.map(d => ({ id: d.id, ...d.data(), criado: undefined })); mandar(); }, () => {});
+  const hab = F.collection(db, "users", u.uid, "habitos"), d14 = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
+  dados.habitos = [];
+  F.onSnapshot(F.query(hab, F.where(F.documentId(), ">=", d14)), s => { dados.habitos = s.docs.map(d => ({ data: d.id, ...d.data() })); mandar(); }, () => {});
   addEventListener("message", async e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisSaude) return;
     const { req, acao, d = {} } = e.data.jarvisSaude;
@@ -211,6 +218,13 @@ function modoSaude(F, db, u) {
           b.set(F.doc(col), o);
         }
         await b.commit();
+      } else if (acao === "habito") { // água (copos), treino (sim/não) e sono (horas) do dia
+        if (!diaOk(d.data)) throw new Error("data inválida");
+        const o = {};
+        if (d.agua != null) o.agua = Math.max(0, Math.min(30, Math.round(Number(d.agua) || 0)));
+        if (d.treino != null) o.treino = !!d.treino;
+        if (d.sono != null) o.sono = Math.max(0, Math.min(16, Math.round((Number(d.sono) || 0) * 2) / 2));
+        await F.setDoc(F.doc(hab, d.data), o, { merge: true });
       } else if (acao === "apagar") {
         await F.deleteDoc(F.doc(col, txt(d.id, 60)));
       } else throw new Error("ação inválida");

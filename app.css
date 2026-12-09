@@ -313,9 +313,10 @@ html.lz-on{overflow:hidden}
 .lanc-mais{display:block;width:100%;background:transparent;border:0;border-top:1px solid var(--linha);color:var(--acento);font:inherit;font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}
 
 /* ---------- Aba Início ---------- */
-.ini{display:grid;gap:14px;grid-template-columns:1fr;grid-template-areas:"tempo" "imp" "cal" "saude"}
-@media (min-width:900px){.ini{grid-template-columns:1.15fr 1fr;grid-template-areas:"tempo cal" "imp cal" "saude saude";align-items:start}}
-.ini-tempo{grid-area:tempo}#ini-importante{grid-area:imp}.ini-cal{grid-area:cal}.ini-saude{grid-area:saude}
+.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "din" "agenda" "hab" "cal" "casa" "saude"}
+@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "din agenda" "hab agenda" "casa agenda" "saude saude";align-items:start}}
+.ini-frase{grid-area:frase}.ini-tempo{grid-area:tempo}#ini-importante{grid-area:imp}.ini-cal{grid-area:cal}.ini-saude{grid-area:saude}
+#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}
 .ini-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px;min-width:0}
 .ini-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .ini-cab h3{margin:0;font-size:15px;font-weight:700}
@@ -432,3 +433,52 @@ html.lz-on{overflow:hidden}
 .sd-r-nomes small{font-weight:600}
 .sd-r-leg{font-size:11.5px;color:var(--mut);margin:6px 0 0}
 .sd-regua{padding-top:24px}
+
+/* frase do Jarvis */
+.ini-frase{margin:-4px 0 0;font-size:15px;line-height:1.45;color:var(--txt);background:linear-gradient(90deg,color-mix(in srgb,var(--acento) 14%,transparent),transparent);border-left:3px solid var(--acento);border-radius:10px;padding:9px 12px}
+.ini-frase[hidden]{display:none}
+/* dinheiro */
+.din{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.din button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--linha);border-left:3px solid var(--c);border-radius:12px;padding:9px 11px;color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.din-n{display:flex;flex-direction:column;min-width:0}.din-n b{font-size:13.5px}.din-n small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.din-v{display:flex;flex-direction:column;align-items:flex-end;flex:none}.din-v b{font-size:16px;font-variant-numeric:tabular-nums}.din-v b.neg{color:#ff8a7a}
+.din-s{font-size:11.5px;color:var(--mut);font-weight:700}.din-s.sobe{color:#5fd3b5}.din-s.desce{color:#ff8a7a}
+/* agenda */
+.ag{list-style:none;margin:0;padding:0}
+.ag>li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--linha)}
+.ag>li:last-child{border-bottom:0}
+.ag-dia{display:flex;flex-direction:column}.ag-dia b{font-size:13.5px;text-transform:capitalize}.ag-dia small{font-size:11.5px;color:var(--mut)}
+.ag ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ag ul li{display:flex;align-items:center;gap:7px;font-size:13px;min-width:0}
+.ag ul li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag ul li b{font-variant-numeric:tabular-nums;font-size:12.5px}
+.ag em{flex:none;width:7px;height:7px;border-radius:50%}
+.ag-conta em{background:#e76624}.ag-receber em{background:#338ced}.ag-evento em{background:#a07cf0}.ag-atraso em{background:#e66767}.ag-atraso span{color:#ff8a7a}
+.ag-nada{font-size:12.5px;color:var(--mut);align-self:center}
+.ag-livre .ag-dia b{color:var(--mut)}
+/* hábitos */
+.hab{display:flex;flex-direction:column;gap:10px}
+.hab-l{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hab-n{font-size:14px;font-weight:600;display:flex;flex-direction:column}.hab-n small{font-size:12px;color:var(--mut);font-weight:400}
+.hab-copos{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.hab-copos button{width:18px;height:26px;border-radius:3px 3px 7px 7px;border:2px solid #4b7fd1;background:transparent;cursor:pointer;padding:0}
+.hab-copos button.on{background:#338ced;border-color:#338ced}
+.hab-copos .hab-mais{width:26px;height:26px;border-radius:50%;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font-size:15px}
+.hab-tg{border:1px solid var(--linha);background:var(--bg2);color:var(--txt);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.hab-tg.on{background:#00a888;border-color:#00a888;color:#06201c}
+.hab-sono{display:flex;align-items:center;gap:8px}.hab-sono b{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+.hab-sono button{width:32px;height:32px;border-radius:50%;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font-size:16px;cursor:pointer}
+.hab-sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;border-top:1px solid var(--linha);padding-top:8px}
+.hab-sem span{display:flex;flex-direction:column;align-items:center;gap:1px}.hab-sem small{font-size:10.5px;color:var(--mut)}
+.hab-sem i{font-style:normal;font-size:12px;opacity:.18;filter:grayscale(1)}.hab-sem i.on{opacity:1;filter:none}
+/* casa agora */
+.cs-en{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cs-en div{background:var(--bg2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
+.cs-en small{font-size:11.5px;color:var(--mut)}.cs-en b{font-size:17px;font-variant-numeric:tabular-nums}.cs-en b.neg{color:#ffb38a}.cs-en b.pos{color:#5fd3b5}
+.cs-at{font-size:12px;margin:6px 0 10px}
+.cs-ap{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.cs-ap button{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;background:var(--bg2);border:1px solid var(--linha);border-radius:12px;padding:8px 10px;color:var(--txt);font:inherit;cursor:pointer}
+.cs-ap button span{grid-row:1/3;font-size:18px;filter:grayscale(1);opacity:.6}
+.cs-ap button b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cs-ap button small{font-size:11px;color:var(--mut)}
+.cs-ap button.on{border-color:#d2a72c;background:color-mix(in srgb,#d2a72c 14%,var(--bg2))}.cs-ap button.on span{filter:none;opacity:1}
+.cs-ap button.pend{opacity:.6}
+.cs-ap button:disabled{opacity:.4}

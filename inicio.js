@@ -38,7 +38,7 @@ function pedirLocal() {
 async function carregarTempo(forcar) {
   if (!forcar && tempo && Date.now() - tempoT < 10 * 60 * 1000) return desenharTempo();
   const l = local || TERESINA;
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&timezone=auto&forecast_days=2` +
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&timezone=auto&forecast_days=7` +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,precipitation" +
     "&hourly=temperature_2m,precipitation_probability,weather_code,is_day" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset";
@@ -46,7 +46,7 @@ async function carregarTempo(forcar) {
     const r = await fetch(u); if (!r.ok) throw new Error(r.status);
     tempo = await r.json(); tempoT = Date.now(); tempoErro = "";
   } catch (e) { tempoErro = "Sem conexão com a previsão agora."; }
-  desenharTempo();
+  desenharTempo(); desenharAgenda(); desenharFrase();
 }
 function desenharTempo() {
   const c = $("#ini-tempo"); if (!c) return;
@@ -89,10 +89,10 @@ async function carregarDados(forcar) {
   if (!forcar && dadosT && Date.now() - dadosT < 5 * 60 * 1000) return;
   dadosT = Date.now();
   const d = new Date(); d.setMonth(d.getMonth() - 2, 1);
-  const [f, s] = await Promise.all([ler("financas", iso(d)), ler("sucoverde", somaDias(hoje(), -40))]);
-  estadoF = { financas: f.estado, sucoverde: s.estado };
-  dados = { financas: f.estado === "ok" ? f.dados : null, sucoverde: s.estado === "ok" ? s.dados : null };
-  desenharImportante(); desenharCalendario();
+  const [f, s, fr] = await Promise.all([ler("financas", iso(d)), ler("sucoverde", somaDias(hoje(), -40)), ler("frutai", somaDias(hoje(), -40))]);
+  estadoF = { financas: f.estado, sucoverde: s.estado, frutai: fr.estado };
+  dados = { financas: f.estado === "ok" ? f.dados : null, sucoverde: s.estado === "ok" ? s.dados : null, frutai: fr.estado === "ok" ? fr.dados : null };
+  redesenhar();
 }
 
 // ---------- Importante hoje ----------
@@ -178,16 +178,164 @@ document.addEventListener("click", e => {
     else { const d = deIso(mesCal + "-01"); d.setMonth(d.getMonth() + n); mesCal = iso(d).slice(0, 7); diaSel = mesCal === hoje().slice(0, 7) ? hoje() : mesCal + "-01"; }
     desenharCalendario(); return;
   }
+  const ab = e.target.closest("[data-abrir]"); if (ab) { location.hash = "#/p/" + ab.dataset.abrir; return; }
   const b = e.target.closest("[data-ini]"); if (!b) return;
   if (b.dataset.ini === "local") pedirLocal();
   if (b.dataset.ini === "atualizar") { carregarDados(true); carregarTempo(true); }
   if (b.dataset.ini === "lancar-dia") import("./lancar.js").then(m => m.abrirLancar({ data: diaSel }));
 });
-addEventListener("jarvis:saude", e => { saude = e.detail; desenharImportante(); desenharCalendario(); });
+addEventListener("jarvis:saude", e => { saude = e.detail; redesenhar(); });
+
+function redesenhar() { desenharImportante(); desenharCalendario(); desenharDinheiro(); desenharAgenda(); desenharHabitos(); desenharFrase(); }
+
+// ---------- Frase do Jarvis: o dia em uma linha ----------
+function desenharFrase() {
+  const c = $("#ini-frase"); if (!c) return;
+  const partes = [], h = hoje(), F = dados.financas;
+  if (F) {
+    const pend = F.lancamentos.filter(l => l.tipo === "despesa" && !l.efetivada && !l.cartao);
+    const atr = pend.filter(l => l.data < h).length, hj = pend.filter(l => l.data === h).length;
+    if (hj) partes.push(`${hj} conta${hj > 1 ? "s vencem" : " vence"} hoje`);
+    if (atr) partes.push(`${atr} conta${atr > 1 ? "s estão atrasadas" : " está atrasada"}`);
+    const ev = F.projetos.filter(p => p.data && p.data >= h && p.data <= somaDias(h, 3) && p.status !== "concluido").sort((a, b) => a.data.localeCompare(b.data))[0];
+    if (ev) { const n = Math.round((deIso(ev.data) - deIso(h)) / 864e5); partes.push(`${ev.nome} da Dilcar é ${n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`}`); }
+  }
+  if (tempo) {
+    const hr = tempo.hourly, agora = new Date().getHours(), i0 = hr.time.findIndex(t => t.slice(0, 10) === h);
+    const ch = i0 < 0 ? -1 : hr.time.findIndex((t, i) => i >= i0 + agora && t.slice(0, 10) === h && hr.precipitation_probability[i] >= 50);
+    partes.push(ch >= 0 ? `pode chover por volta das ${hr.time[ch].slice(11, 13)}h` : `sem chuva prevista no resto do dia (máx ${Math.round(tempo.daily.temperature_2m_max[0])}°)`);
+  }
+  const hab = (saude?.habitos || []).find(x => x.data === h);
+  if (saude?.estado === "ok" && (hab?.agua || 0) < 4 && new Date().getHours() >= 12) partes.push(`você bebeu ${hab?.agua || 0} copo${(hab?.agua || 0) === 1 ? "" : "s"} de água até agora`);
+  if (!partes.length) { c.hidden = true; return; }
+  const t = partes.length > 1 ? partes.slice(0, -1).join(", ") + " e " + partes.at(-1) : partes[0];
+  c.hidden = false; c.innerHTML = `<span aria-hidden="true">✨</span> ${esc(t.charAt(0).toUpperCase() + t.slice(1))}.`;
+}
+
+// ---------- Resumo do dinheiro ----------
+const seta = (a, b) => { if (b == null || (!a && !b)) return ""; if (!b) return `<span class="din-s sobe">▲ novo</span>`; const p = (a - b) / Math.abs(b) * 100; if (Math.abs(p) < 1) return `<span class="din-s">= igual</span>`; return `<span class="din-s ${p > 0 ? "sobe" : "desce"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p).toFixed(0)}%</span>`; };
+function vendaSV(S, d) {
+  const cx = S.caixa.find(c => c.dia === d); if (cx) return cx.vendaBruta;
+  const v = S.pedidos.filter(o => o.dia === d).reduce((s, o) => s + o.total, 0) + S.vendas.filter(o => o.dia === d).reduce((s, o) => s + o.total, 0);
+  return v || null;
+}
+const vendaFR = (R, d) => { const v = R.itens.filter(x => x.tipo === "venda" && x.data === d).reduce((s, x) => s + x.valor, 0); return v || null; };
+function desenharDinheiro() {
+  const c = $("#ini-dinheiro"); if (!c) return;
+  const h = hoje(), ontem = somaDias(h, -1), semana = somaDias(ontem, -7), F = dados.financas, S = dados.sucoverde, R = dados.frutai;
+  const linha = (cor, nome, sub, val, cmp, abrir) => `<li style="--c:${cor}"><button type="button" data-abrir="${abrir}"><span class="din-n"><b>${nome}</b><small>${sub}</small></span><span class="din-v"><b class="${val != null && val < 0 ? "neg" : ""}">${val == null ? "—" : brl(val)}</b>${cmp}</span></button></li>`;
+  const itens = [];
+  if (F) {
+    const mes = h.slice(0, 7), dia = +h.slice(8), ant = iso(new Date(deIso(h).setMonth(deIso(h).getMonth() - 1))).slice(0, 7);
+    const real = l => l.efetivada || l.cartao, saldo = (m, ate) => F.lancamentos.filter(l => l.data.startsWith(m) && +l.data.slice(8) <= ate && real(l) && (l.tipo === "receita" || l.tipo === "despesa")).reduce((s, l) => s + (l.tipo === "receita" ? l.valor : -l.valor), 0);
+    const rec = F.lancamentos.filter(l => l.data.startsWith(mes) && l.data <= h && real(l) && l.tipo === "receita").reduce((s, l) => s + l.valor, 0);
+    const des = F.lancamentos.filter(l => l.data.startsWith(mes) && l.data <= h && real(l) && l.tipo === "despesa").reduce((s, l) => s + l.valor, 0);
+    itens.push(linha("#6d8cff", "Pessoal · saldo do mês", `entrou ${brl(rec)} · saiu ${brl(des)}`, rec - des, seta(rec - des, saldo(ant, dia)), "financeiro"));
+  }
+  if (S) { const v = vendaSV(S, ontem); itens.push(linha("#3fbf6a", "Suco Verde · ontem", S.caixa.some(c => c.dia === ontem) ? "caixa fechado" : v ? "pelos pedidos e vendas" : "sem caixa lançado", v, seta(v || 0, vendaSV(S, semana)), "sv-financeiro")); }
+  if (R) { const v = vendaFR(R, ontem); itens.push(linha("#f2994a", "Frutaí · ontem", v ? "vendas do dia" : "sem vendas lançadas", v, seta(v || 0, vendaFR(R, semana)), "fr-financeiro")); }
+  c.innerHTML = `<div class="ini-cab"><h3>Dinheiro</h3><small class="ini-mut">setas: mês passado / mesma semana passada</small></div>
+    ${itens.length ? `<ul class="din">${itens.join("")}</ul>` : `<p class="ini-mut">${dadosT ? "Entre nos painéis neste aparelho para ver os números." : "Carregando…"}</p>`}`;
+}
+
+// ---------- Agenda da semana ----------
+function desenharAgenda() {
+  const c = $("#ini-agenda"); if (!c) return;
+  const h = hoje(), F = dados.financas, dias = [];
+  for (let i = 0; i < 7; i++) {
+    const d = somaDias(h, i), ev = [];
+    if (F) {
+      F.lancamentos.filter(l => l.data === d && !l.efetivada && !l.cartao && (l.tipo === "despesa" || l.tipo === "receita"))
+        .forEach(l => ev.push({ k: l.tipo === "despesa" ? "conta" : "receber", t: l.descricao, v: l.valor }));
+      F.projetos.filter(p => p.data === d && p.status !== "concluido").forEach(p => ev.push({ k: "evento", t: p.nome }));
+    }
+    if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor }));
+    const wi = tempo?.daily?.time?.indexOf(d) ?? -1, w = wi >= 0 ? wmo(tempo.daily.weather_code[wi]) : null;
+    dias.push({ d, ev, w: w ? `${w.ic} ${Math.round(tempo.daily.temperature_2m_max[wi])}°${tempo.daily.precipitation_probability_max[wi] >= 50 ? ` · ☔ ${tempo.daily.precipitation_probability_max[wi]}%` : ""}` : "" });
+  }
+  const nome = (d, i) => i === 0 ? "Hoje" : i === 1 ? "Amanhã" : deIso(d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "") + " " + dm(d);
+  c.innerHTML = `<div class="ini-cab"><h3>Agenda da semana</h3></div>
+    ${!F && !dadosT ? `<p class="ini-mut">Carregando…</p>` : `<ol class="ag">${dias.map((x, i) => `<li class="${x.ev.length ? "" : "ag-livre"}"><div class="ag-dia"><b>${nome(x.d, i)}</b><small>${x.w}</small></div>
+      ${x.ev.length ? `<ul>${x.ev.map(e => `<li class="ag-${e.k}"><em></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>` : `<span class="ag-nada">livre</span>`}</li>`).join("")}</ol>`}`;
+}
+
+// ---------- Hábitos do dia ----------
+const META_AGUA = 8;
+function desenharHabitos() {
+  const c = $("#ini-habitos"); if (!c) return;
+  const cab = `<div class="ini-cab"><h3>Hábitos de hoje</h3></div>`;
+  if (!saude || saude.estado === "carregando") { c.innerHTML = cab + `<p class="ini-mut">Carregando…</p>`; return; }
+  if (saude.estado !== "ok") { c.innerHTML = cab + `<p class="ini-mut">Os hábitos ficam na conta do Meu Financeiro. Entre nele neste aparelho para marcar.</p>`; return; }
+  const h = hoje(), x = saude.habitos.find(y => y.data === h) || {}, agua = x.agua || 0;
+  const ult7 = Array.from({ length: 7 }, (_, i) => somaDias(h, i - 6)).map(d => ({ d, x: saude.habitos.find(y => y.data === d) || {} }));
+  const seq = (() => { let n = 0; for (let i = 0; i < 60; i++) { const d = somaDias(h, -i), y = saude.habitos.find(z => z.data === d); if (y?.treino) n++; else if (i > 0) break; } return n; })();
+  c.innerHTML = cab + `<div class="hab">
+    <div class="hab-l"><span class="hab-n">💧 Água <small>${agua} de ${META_AGUA} copos</small></span>
+      <div class="hab-copos">${Array.from({ length: Math.max(META_AGUA, agua) }, (_, i) => `<button type="button" class="${i < agua ? "on" : ""}" data-hab="agua" data-v="${i + 1 === agua ? i : i + 1}" aria-label="${i + 1} copos"></button>`).join("")}<button type="button" class="hab-mais" data-hab="agua" data-v="${agua + 1}" aria-label="Mais um copo">+</button></div></div>
+    <div class="hab-l"><span class="hab-n">🏋️ Treino <small>${seq > 1 ? `${seq} dias seguidos 🔥` : "hoje"}</small></span>
+      <button type="button" class="hab-tg ${x.treino ? "on" : ""}" data-hab="treino" data-v="${x.treino ? 0 : 1}" aria-pressed="${!!x.treino}">${x.treino ? "✓ Treinei" : "Marcar treino"}</button></div>
+    <div class="hab-l"><span class="hab-n">😴 Sono <small>noite passada</small></span>
+      <div class="hab-sono"><button type="button" data-hab="sono" data-v="${Math.max(0, (x.sono || 7) - 0.5)}" aria-label="Menos meia hora">−</button><b>${x.sono != null ? String(x.sono).replace(".", ",") + " h" : "—"}</b><button type="button" data-hab="sono" data-v="${x.sono != null ? x.sono + 0.5 : 7}" aria-label="Mais meia hora">+</button></div></div>
+    <div class="hab-sem" aria-label="Últimos 7 dias">${ult7.map(({ d, x }) => `<span title="${dm(d)}"><small>${"DSTQQSS"[deIso(d).getDay()]}</small><i class="${(x.agua || 0) >= META_AGUA ? "on" : ""}">💧</i><i class="${x.treino ? "on" : ""}">🏋️</i><i class="${(x.sono || 0) >= 7 ? "on" : ""}">😴</i></span>`).join("")}</div>
+  </div>`;
+}
+let habPend = Promise.resolve();
+document.addEventListener("click", e => {
+  const b = e.target.closest("#ini-habitos [data-hab]"); if (!b) return;
+  const k = b.dataset.hab, v = Number(b.dataset.v), h = hoje();
+  // mostra na hora e grava em seguida
+  const lista = saude.habitos, x = lista.find(y => y.data === h) || (lista.push({ data: h }), lista.at(-1));
+  x[k] = k === "treino" ? !!v : v; desenharHabitos(); desenharFrase();
+  habPend = habPend.then(() => import("./saude.js")).then(m => m.salvarHabito({ data: h, [k]: x[k] }));
+});
+
+// ---------- Casa agora ----------
+let casaF = null, casaD = null, casaPend = new Map();
+const LIG = new Set(["on", "open", "opening", "unlocked", "playing", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"]);
+const ICO = { light: "💡", switch: "🔌", input_boolean: "🔘", fan: "🌀", climate: "❄️", cover: "🪟", lock: "🔒", media_player: "📺", scene: "🎬", script: "⚙️" };
+function casaPonte() {
+  if (casaF) return;
+  casaF = document.createElement("iframe"); casaF.hidden = true; casaF.title = "ponte"; casaF.src = "ponte.html?p=casa&leve=1&chave=inicio-casa";
+  document.body.append(casaF);
+}
+addEventListener("message", e => {
+  if (e.origin !== location.origin || e.data?.jarvisPonte !== "inicio-casa") return;
+  const m = e.data;
+  if (m.estado === "comando-erro") casaPend.delete(m.id);
+  if (m.estado === "ok") casaD = m.dados; else if (!m.estado.startsWith("comando")) casaD = { erro: m.estado };
+  desenharCasa();
+});
+function desenharCasa() {
+  const c = $("#ini-casa"); if (!c) return;
+  const cab = `<div class="ini-cab"><h3>Casa agora</h3><a class="ini-link" href="#/casa">ver tudo ›</a></div>`;
+  if (!casaD) { c.innerHTML = cab + `<p class="ini-mut">Conectando…</p>`; return; }
+  if (casaD.erro) { c.innerHTML = cab + `<p class="ini-mut">${casaD.erro === "sem-login" ? "A casa usa a conta do Meu Financeiro. Entre nele neste aparelho." : "Não consegui ler a casa agora."}</p>`; return; }
+  const v = casaD.vivo, min = v?.ts ? (Date.now() - v.ts) / 60000 : null, kw = w => w == null ? "—" : Math.abs(w) >= 1000 ? (Math.abs(w) / 1000).toFixed(1).replace(".", ",") + " kW" : Math.round(Math.abs(w)) + " W";
+  const solar = v?.solarW ?? null, rede = v?.redeW ?? null, casa = v?.casaW ?? (solar != null && rede != null ? Math.max(0, solar + rede) : null);
+  let favs = []; try { favs = JSON.parse(localStorage.getItem("jarvis.casaFav")) || []; } catch (e) {}
+  const itens = casaD.aparelhos?.itens || [];
+  for (const [id, antes] of casaPend) { const x = itens.find(i => i.id === id); if (!x || x.s !== antes.s || Date.now() - antes.t > 15000) casaPend.delete(id); }
+  const fav = favs.map(id => itens.find(x => x.id === id)).filter(Boolean).slice(0, 8);
+  c.innerHTML = cab + `<div class="cs-en"><div><small>☀️ Solar</small><b>${kw(solar)}</b></div><div><small>🏠 Casa</small><b>${kw(casa)}</b></div>
+      <div><small>${rede == null ? "🔌 Rede" : rede > 0 ? "🔌 Comprando" : "🔌 Vendendo"}</small><b class="${rede > 0 ? "neg" : "pos"}">${kw(rede)}</b></div></div>
+    <p class="ini-mut cs-at">${min == null ? "A ponte ainda não mandou leituras." : min <= 5 ? '<span class="pulso"></span> ao vivo' : "última leitura há " + Math.round(min) + " min"}</p>
+    ${fav.length ? `<div class="cs-ap">${fav.map(x => { const dom = x.id.split(".")[0], on = LIG.has(x.s), pend = casaPend.has(x.id); return `<button type="button" class="${on ? "on" : ""} ${pend ? "pend" : ""}" data-casa="${esc(x.id)}" ${x.s === "unavailable" ? "disabled" : ""} aria-pressed="${on}"><span>${ICO[dom] || "•"}</span><b>${esc(x.n)}</b><small>${pend ? "enviando…" : x.s === "unavailable" ? "indisponível" : on ? "ligado" : "desligado"}</small></button>`; }).join("")}</div>`
+      : `<p class="ini-mut">Marque ★ nos aparelhos que você mais usa, na aba <a href="#/casa">Casa</a>, para eles aparecerem aqui.</p>`}`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#ini-casa [data-casa]"); if (!b || !casaD?.aparelhos) return;
+  const x = casaD.aparelhos.itens.find(i => i.id === b.dataset.casa); if (!x || casaPend.has(x.id)) return;
+  const dom = x.id.split(".")[0], on = LIG.has(x.s);
+  const acao = dom === "scene" || dom === "script" ? "turn_on" : dom === "lock" ? (x.s === "locked" ? "unlock" : "lock") : dom === "cover" ? (["open", "opening"].includes(x.s) ? "close_cover" : "open_cover") : dom === "climate" ? (on ? "turn_off" : "turn_on") : "toggle";
+  casaPend.set(x.id, { s: x.s, t: Date.now() });
+  casaF.contentWindow.postMessage({ jarvisComando: { id: x.id, acao } }, location.origin);
+  desenharCasa();
+});
 
 let relogio = null;
 export function mostrar() {
-  desenharTempo(); desenharImportante(); desenharCalendario();
+  casaPonte(); desenharCasa();
+  desenharTempo(); redesenhar();
   if (!local) pedirLocal();
   carregarTempo(); carregarDados();
   import("./saude.js").then(m => m.mostrar());
