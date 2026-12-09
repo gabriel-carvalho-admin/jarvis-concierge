@@ -92,7 +92,7 @@ let metrica = "peso", periodo = 90, confirmarApagar = "";
 function desenhar() {
   const c = $("#ini-saude"); if (!c) return;
   const cab = `<div class="ini-cab"><h3>Saúde</h3><span class="sd-bts">
-    <button type="button" class="ini-link" data-sd="pdf">📄 PDF da balança</button>
+    <button type="button" class="ini-link" data-sd="pdf">📷 Dados da balança</button>
     <button type="button" class="ini-link" data-sd="perfil" aria-label="Altura e dados pessoais">⚙︎</button>
     <button type="button" class="sd-novo" data-sd="novo">+ Peso</button></span></div>`;
   if (estado === "carregando") { c.innerHTML = cab + `<p class="ini-mut">Carregando…</p>`; return; }
@@ -100,8 +100,8 @@ function desenhar() {
   if (estado === "erro") { c.innerHTML = cab + `<p class="ini-mut">Não consegui carregar (${esc(erro)}).</p>`; return; }
   const alt = perfil.altura, u = medicoes[0];
   if (!u) {
-    c.innerHTML = cab + `<div class="sd-vazio"><p>Comece registrando seu peso${alt ? "" : " e sua altura"}. Você pode digitar ou mandar o PDF da balança que eu leio os números.</p>
-      <div class="sd-vazio-bts"><button type="button" class="lz-pri" data-sd="novo">Registrar peso</button><button type="button" class="lz-sec" data-sd="pdf">Enviar PDF da balança</button>${alt ? "" : `<button type="button" class="lz-sec" data-sd="perfil">Informar altura</button>`}</div></div>`;
+    c.innerHTML = cab + `<div class="sd-vazio"><p>Comece registrando seu peso${alt ? "" : " e sua altura"}. Você pode digitar ou mandar as imagens (ou o PDF) da balança que eu leio os números.</p>
+      <div class="sd-vazio-bts"><button type="button" class="lz-pri" data-sd="novo">Registrar peso</button><button type="button" class="lz-sec" data-sd="pdf">Enviar imagens da balança</button>${alt ? "" : `<button type="button" class="lz-sec" data-sd="perfil">Informar altura</button>`}</div></div>`;
     return;
   }
   const imc = u.imc && !alt ? u.imc : imcDe(u.peso, alt), fx = faixaImc(imc);
@@ -135,7 +135,7 @@ function desenhar() {
     </div>
     <div class="sd-graf" id="sd-graf"></div>
     <details class="sd-hist"><summary>Histórico (${medicoes.length} pesage${medicoes.length > 1 ? "ns" : "m"})</summary>
-      <ul>${medicoes.slice(0, 30).map(m => `<li><span>${dmy(m.data)}${m.hora ? " " + m.hora : ""}</span><b>${n1(m.peso)} kg</b><small>${[m.gordura != null ? n1(m.gordura) + "% gord." : "", m.musculo != null ? n1(m.musculo) + " kg músc." : "", m.origem === "pdf" ? "PDF" : ""].filter(Boolean).join(" · ")}</small>
+      <ul>${medicoes.slice(0, 30).map(m => `<li><span>${dmy(m.data)}${m.hora ? " " + m.hora : ""}</span><b>${n1(m.peso)} kg</b><small>${[m.gordura != null ? n1(m.gordura) + "% gord." : "", m.musculo != null ? n1(m.musculo) + " kg músc." : "", ["pdf", "balanca"].includes(m.origem) ? "balança" : ""].filter(Boolean).join(" · ")}</small>
         <button type="button" class="sd-x" data-apagar="${m.id}" aria-label="Apagar pesagem de ${dmy(m.data)}">${confirmarApagar === m.id ? "Apagar?" : "✕"}</button></li>`).join("")}</ul></details>
     <p class="ini-mut sd-nota">Números informativos, calculados a partir das suas medições. Não substituem uma avaliação médica.</p>`;
   grafico();
@@ -274,10 +274,12 @@ async function textoDoPdf(arq) {
 const ROT = [
   ["visceral", /gordura\s+visceral|visceral/i],
   ["gorduraSubcutanea", /subcut[aâ]ne|subcutaneous/i],
-  ["massaMagra", /massa\s+(magra|livre\s+de\s+gordura|isenta)|peso\s+(sem|livre\s+de)\s+gordura|fat[-\s]?free|lean\s+(body\s+)?mass/i],
+  ["massaMagra", /massa\s+(magra|livre\s+de\s+gordura|isenta)|peso\s+(sem|livre\s+de)\s+gordura|fat[-\s]?free|lean\s+(body\s+)?mass|\blbm\b/i],
   ["musculoEsqueletico", /esquel[eé]tic|skeletal/i],
   ["musculo", /massa\s+muscular|m[uú]sculo|muscle/i],
-  ["tmb", /metab[oó]lica\s+basal|metabolismo\s+basal|taxa\s+metab|\btmb\b|\bbmr\b|basal\s+metab/i],
+  ["tmb", /metab[oó]lica\s+basal|metabolismo|taxa\s+metab|\btmb\b|\bbmr\b|basal\s+metab|kcal\s*\/\s*dia/i],
+  ["altura", /\baltura\b|\bheight\b/i],
+  ["idadeReal", /idade\s*real|^\W*idade\W*$|\bage\b(?!.*metab)/i],
   ["idadeMetabolica", /idade\s+(metab|corporal|f[ií]sica|do\s+corpo)|metabolic\s+age|body\s+age/i],
   ["agua", /[aá]gua|water|hidrata/i],
   ["osso", /[oó]sse|ossos|bone/i],
@@ -286,7 +288,7 @@ const ROT = [
   ["gordura", /gordura|body\s*fat|\bfat\b|\bbf\b/i],
   ["peso", /\bpeso\b|\bweight\b/i]
 ];
-const NAO = /ideal|alvo|padr[aã]o|controle|control|target|standard|recomend|\bmeta\b|objetivo|massa\s+(de\s+)?gord|peso\s+(da|de)\s+gord|fat\s+mass/i;
+const NAO = /ideal|alvo|padr[aã]o|controle|control|target|standard|recomend|\bmeta\b|objetivo|melhor|comparado|massa\s+(de\s+)?gord|peso\s+(da|de)\s+gord|fat\s+mass|obesidade\s*\(/i;
 const NUM = /(\d{1,4}(?:[.,]\d{1,2})?)\s*(%|kg|kcal|cal)?/gi;
 const DATA = /(\b\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b|\b(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})\b/;
 function lerData(s) {
@@ -298,8 +300,9 @@ function lerData(s) {
   const hm = s.slice(m.index).match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
   return { data: `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, hora: hm ? hm[1].padStart(2, "0") + ":" + hm[2] : "", fim: m.index + m[0].length };
 }
+const EXTRA = { altura: ["altura", "Altura", "cm", 100, 250, 0], idadeReal: ["idadeReal", "Idade", "anos", 5, 110, 0] };
 const valido = (k, v, un) => {
-  const [, , u, mi, ma] = MEDI[k];
+  const [, , u, mi, ma] = MEDI[k] || EXTRA[k];
   if (v < mi || v > ma) return false;
   if (u === "kg" && un === "%") return false;
   if (u === "%" && un === "kg") return false;
@@ -331,13 +334,19 @@ export function analisarTexto(linhas) {
   // 2) Relatório de uma pesagem: "Rótulo .... valor"
   const o = {}, texto = linhas.join("\n");
   linhas.forEach((l, i) => {
+    // rótulo que quebrou em duas linhas (ex.: "Percentual da massa muscular" / "esquelética(%)"): junta a linha seguinte sem números
+    const prox = linhas[i + 1] || "", ctx = /\d/.test(prox.replace(/\([^)]*\)/g, "")) ? l : l + " " + prox;
+    const soRot = ctx.replace(NUM, " ");
     let k = null, pos = 0;
-    for (const [kk, re] of ROT) { const m = l.match(re); if (m && !(NAO.test(l.slice(0, m.index + m[0].length + 12)) && kk !== "visceral")) { k = kk; pos = m.index + m[0].length; break; } }
+    for (const [kk, re] of ROT) { const m = soRot.match(re); if (m && !(NAO.test(soRot) && kk !== "visceral")) { k = kk; break; } }
     if (!k || o[k] != null) return;
-    for (const alvo of [l.slice(pos), linhas[i + 1] || ""]) {
-      if (alvo !== l.slice(pos) && rotuloDe(alvo)) break; // a próxima linha já é outro rótulo
+    const m0 = l.match(/[^\d(]*(\([^)]*\))?/); pos = m0 ? m0[0].length : 0;
+    // unidade escrita no rótulo: "Gordura(%)", "Peso(Kg)", "Percentual da…"
+    const unRot = /\(\s*%|percentual|porcentagem/i.test(soRot) ? "%" : /\(\s*kg/i.test(soRot) ? "kg" : "";
+    for (const alvo of [l.slice(pos), prox]) {
+      if (alvo === prox && rotuloDe(prox.replace(NUM, " "))) break; // a próxima linha já é outro rótulo
       const nums = [...alvo.replace(DATA, " ").matchAll(NUM)];
-      const n = nums.map(m => ({ v: Number(m[1].replace(",", ".")), un: (m[2] || "").toLowerCase() })).find(n => valido(k, n.v, n.un));
+      const n = nums.map(m => ({ v: Number(m[1].replace(",", ".")), un: (m[2] || unRot).toLowerCase() })).find(n => valido(k, n.v, n.un));
       if (n) { o[k] = n.v; break; }
     }
   });
@@ -347,18 +356,62 @@ export function analisarTexto(linhas) {
   return [o];
 }
 
+// ---------- Imagens da balança (leitura de texto com o Tesseract, tudo no aparelho) ----------
+let ocr = null;
+function carregarScript(src) { return new Promise((ok, falha) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => falha(new Error("não carregou o leitor")); document.head.append(sc); }); }
+async function leitor(aviso) {
+  if (ocr) return ocr;
+  if (!window.Tesseract) await carregarScript("vendor/tesseract/tesseract.min.js");
+  const base = new URL("vendor/tesseract/", location.href).href;
+  ocr = await window.Tesseract.createWorker("por", 1, {
+    workerPath: base + "worker.min.js", corePath: base + "core", langPath: base + "lang", gzip: true,
+    logger: m => { if (m.status === "recognizing text") aviso?.(Math.round(m.progress * 100)); }
+  });
+  await ocr.setParameters({ preserve_interword_spaces: "1" });
+  return ocr;
+}
+// Aumenta a imagem e passa para tons de cinza: a letra pequena das capturas de tela fica bem mais legível
+async function prepararImagem(arq) {
+  const bmp = await createImageBitmap(arq), esc_ = Math.min(3, Math.max(1, 1800 / bmp.width));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * esc_); c.height = Math.round(bmp.height * esc_);
+  const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.25)"; g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+async function textoDaImagem(arq, aviso) {
+  const w = await leitor(aviso), r = await w.recognize(await prepararImagem(arq));
+  return r.data.text.split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+// Junta o resultado de vários arquivos: o mais completo manda, os outros só completam o que faltar
+function juntar(resultados) {
+  const unicos = resultados.filter(r => r.length === 1).map(r => r[0]), tabelas = resultados.filter(r => r.length > 1).flat();
+  if (!unicos.length) return tabelas;
+  unicos.sort((a, b) => Object.keys(b).length - Object.keys(a).length);
+  const o = { ...unicos[0] };
+  for (const x of unicos.slice(1)) for (const k in x) if (o[k] == null) o[k] = x[k];
+  if (o.semData) { const comData = unicos.find(x => !x.semData); if (comData) { o.data = comData.data; o.hora = comData.hora; o.semData = false; } }
+  return [o, ...tabelas];
+}
+
 function importarPdf() {
   ponte();
   const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = "application/pdf,.pdf"; inp.hidden = true;
+  inp.type = "file"; inp.accept = "image/*,application/pdf,.pdf"; inp.multiple = true; inp.hidden = true;
   inp.addEventListener("change", async () => {
-    const arq = inp.files[0]; inp.remove(); if (!arq) return;
-    const espere = modal("Lendo o PDF…", `<p class="ini-mut">Procurando peso, gordura, músculo e as outras medidas em <b>${esc(arq.name)}</b>…</p>`, () => {}, { rotulo: "Ok" });
-    let lista = [], linhas = [];
-    try { linhas = await textoDoPdf(arq); lista = analisarTexto(linhas); }
-    catch (e) { espere.msg("Não consegui abrir este PDF: " + (e.message || e), true); return; }
+    const arqs = [...inp.files].slice(0, 6); inp.remove(); if (!arqs.length) return;
+    const nomes = arqs.map(a => a.name).join(", ");
+    const espere = modal("Lendo os dados da balança…", `<p class="ini-mut">Procurando peso, gordura, músculo e as outras medidas em <b>${esc(nomes)}</b>.</p><p class="ini-mut" data-prog>Preparando o leitor…</p>`, () => {}, { rotulo: "Ok" });
+    const prog = t => { const p = espere.f.querySelector("[data-prog]"); if (p) p.textContent = t; };
+    const resultados = [], textos = [];
+    try {
+      for (const [i, arq] of arqs.entries()) {
+        const pdf = arq.type === "application/pdf" || /\.pdf$/i.test(arq.name);
+        prog(arqs.length > 1 ? `Lendo ${i + 1} de ${arqs.length}…` : "Lendo…");
+        const linhas = pdf ? await textoDoPdf(arq) : await textoDaImagem(arq, pc => prog(`Lendo ${arqs.length > 1 ? `imagem ${i + 1} de ${arqs.length}` : "a imagem"}… ${pc}%`));
+        textos.push(...linhas); resultados.push(analisarTexto(linhas));
+      }
+    } catch (e) { espere.msg("Não consegui ler: " + (e.message || e), true); return; }
     espere.fechar();
-    revisar(lista, linhas, arq.name);
+    revisar(juntar(resultados), textos, nomes);
   });
   document.body.append(inp); inp.click();
 }
@@ -366,15 +419,15 @@ function revisar(lista, linhas, nome) {
   const ja = new Set(medicoes.map(m => m.data + "|" + Number(m.peso).toFixed(1)));
   const cols = MED.map(m => m[0]).filter(k => lista.some(x => x[k] != null));
   if (!lista.length) {
-    modal("Não achei os números", `<p class="lz-dica">Não encontrei o peso em <b>${esc(nome)}</b>. Cada balança gera o PDF de um jeito; me mande este arquivo na conversa que eu ajusto a leitura para o modelo da sua.</p>
-      <details class="sd-mais"><summary>Texto que consegui ler</summary><pre class="sd-pre">${esc(linhas.slice(0, 60).join("\n")) || "(nenhum texto: o PDF parece ser uma imagem)"}</pre></details>`, () => {}, { rotulo: "Ok" });
+    modal("Não achei os números", `<p class="lz-dica">Não encontrei o peso em <b>${esc(nome)}</b>. Se a imagem estiver cortada ou desfocada, tente outra captura; se continuar, me mande o arquivo na conversa que eu ajusto a leitura.</p>
+      <details class="sd-mais"><summary>Texto que consegui ler</summary><pre class="sd-pre">${esc(linhas.slice(0, 60).join("\n")) || "(nenhum texto encontrado)"}</pre></details>`, () => {}, { rotulo: "Ok" });
     return;
   }
   const linha = (x, i) => `<tr><td><input type="checkbox" name="usar" value="${i}" ${ja.has(x.data + "|" + Number(x.peso).toFixed(1)) ? "" : "checked"} aria-label="Importar ${dmy(x.data)}"></td>
     <td><input type="date" name="data-${i}" value="${x.data}"></td>${cols.map(k => `<td><input name="${k}-${i}" inputmode="decimal" value="${x[k] != null ? String(x[k]).replace(".", ",") : ""}" aria-label="${MEDI[k][1]}"></td>`).join("")}</tr>`;
   const repetidas = lista.filter(x => ja.has(x.data + "|" + Number(x.peso).toFixed(1))).length;
-  modal(lista.length > 1 ? `${lista.length} pesagens encontradas` : "Confira os números do PDF", `
-    <p class="lz-dica">Li <b>${esc(nome)}</b>. Confira e corrija se precisar antes de salvar.${lista[0].semData ? " Não achei a data no PDF, então coloquei hoje." : ""}${repetidas ? ` ${repetidas} já estava${repetidas > 1 ? "m" : ""} salva${repetidas > 1 ? "s" : ""} e ficou desmarcada.` : ""}</p>
+  modal(lista.length > 1 ? `${lista.length} pesagens encontradas` : "Confira os números da balança", `
+    ${perfilNovo(lista[0])}<p class="lz-dica">Li <b>${esc(nome)}</b>. Confira e corrija se precisar antes de salvar.${lista[0].semData ? " Não achei a data no PDF, então coloquei hoje." : ""}${repetidas ? ` ${repetidas} já estava${repetidas > 1 ? "m" : ""} salva${repetidas > 1 ? "s" : ""} e ficou desmarcada.` : ""}</p>
     <div class="sd-tab-wrap"><table class="sd-tab"><thead><tr><th></th><th>Data</th>${cols.map(k => `<th>${MEDI[k][1]}${MEDI[k][2] ? `<small>${MEDI[k][2]}</small>` : ""}</th>`).join("")}</tr></thead>
     <tbody>${lista.map(linha).join("")}</tbody></table></div>`,
     async (form, msg) => {
@@ -382,7 +435,7 @@ function revisar(lista, linhas, nome) {
       if (!usar.length) { msg("Marque pelo menos uma pesagem.", true); return false; }
       const saida = [];
       for (const i of usar) {
-        const o = { data: form["data-" + i].value, hora: lista[i].hora || "", origem: "pdf" };
+        const o = { data: form["data-" + i].value, hora: lista[i].hora || "", origem: "balanca" };
         for (const k of cols) {
           const v = lerNum(form[k + "-" + i].value); if (v == null) continue;
           if (isNaN(v) || !valido(k, v, "")) { msg(`Confira ${MEDI[k][1].toLowerCase()} de ${dmy(o.data)}.`, true); form[k + "-" + i].focus(); return false; }
@@ -394,7 +447,18 @@ function revisar(lista, linhas, nome) {
       msg("Salvando…");
       const r = await pedir("medicao", { lista: saida });
       if (r.estado !== "salvo") { msg("Não salvou: " + r.erro, true); return false; }
+      const pf = {};
+      if (form.salvarAltura?.checked) pf.altura = lista[0].altura;
+      if (form.salvarIdade?.checked) pf.nascimento = `${new Date().getFullYear() - lista[0].idadeReal}-01-01`;
+      if (Object.keys(pf).length) await pedir("perfil", pf);
     }, { rotulo: "Salvar", largo: true });
+}
+// Se a balança trouxe altura/idade e elas ainda não estão no perfil (ou mudaram), oferece guardar
+function perfilNovo(x) {
+  const ops = [];
+  if (x.altura && x.altura !== perfil.altura) ops.push(`<label class="lz-check"><input type="checkbox" name="salvarAltura" checked> Guardar sua altura: ${x.altura} cm${perfil.altura ? ` (hoje está ${perfil.altura} cm)` : ""}</label>`);
+  if (x.idadeReal && !perfil.nascimento) ops.push(`<label class="lz-check"><input type="checkbox" name="salvarIdade" checked> Guardar sua idade: ${x.idadeReal} anos (para avaliar gordura e idade metabólica)</label>`);
+  return ops.length ? `<div class="sd-perfil-novo">${ops.join("")}</div>` : "";
 }
 
 // ---------- Eventos ----------
