@@ -26,12 +26,20 @@
   </header>
 
   <nav class="abas" role="tablist" aria-label="Seções">
-    <a href="#" role="tab" id="tab-paineis" class="on" aria-selected="true">Painéis</a>
+    <a href="#" role="tab" id="tab-inicio" class="on" aria-selected="true">Início</a>
+    <a href="#/paineis" role="tab" id="tab-paineis" aria-selected="false">Painéis</a>
     <a href="#/relatorios" role="tab" id="tab-relatorios" aria-selected="false">Relatórios</a>
     <a href="#/casa" role="tab" id="tab-casa" aria-selected="false">Casa</a>
   </nav>
 
-  <div id="aba-paineis">
+  <div id="aba-inicio" class="ini">
+    <section id="ini-tempo" class="ini-card ini-tempo" aria-label="Previsão do tempo"></section>
+    <section id="ini-importante" class="ini-card" aria-label="Importante hoje"></section>
+    <section id="ini-cal" class="ini-card ini-cal" aria-label="Calendário"></section>
+    <section id="ini-saude" class="ini-card ini-saude" aria-label="Saúde"></section>
+  </div>
+
+  <div id="aba-paineis" hidden>
   <label class="busca">
     <span aria-hidden="true">🔎</span>
     <input id="busca" type="search" placeholder="Buscar painel…" autocomplete="off" aria-label="Buscar painel">

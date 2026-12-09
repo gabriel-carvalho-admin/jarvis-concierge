@@ -10,7 +10,8 @@ const pedido = new URLSearchParams(location.search).get("p");
 const p = pedido === "casa" ? "financas" : pedido; // a casa usa a conta do Meu Financeiro (dados da ponte-ha)
 const desde = new URLSearchParams(location.search).get("desde") || "2000-01-01";
 const modo = new URLSearchParams(location.search).get("modo");
-const enviar = msg => parent.postMessage({ jarvisPonte: modo === "lancar" ? "lancar-" + pedido : pedido, ...msg }, location.origin);
+const chave = new URLSearchParams(location.search).get("chave"); // permite várias leituras ao mesmo tempo sem misturar respostas
+const enviar = msg => parent.postMessage({ jarvisPonte: chave || (modo ? modo + "-" + pedido : pedido), ...msg }, location.origin);
 
 // Modo casa: fica ouvindo a energia ao vivo e o histórico, e manda cada atualização
 function ouvirCasa(F, db, uid) {
@@ -43,9 +44,9 @@ async function ler(F, db, uid) {
       todos(F.query(u("lancamentos"), F.where("data", ">=", desde))), todos(u("categorias")), todos(u("projetos")), todos(u("movProjeto"))
     ]);
     return {
-      lancamentos: lancamentos.map(x => ({ tipo: x.tipo, valor: +x.valor || 0, data: x.data, categoriaId: x.categoriaId || "" })),
+      lancamentos: lancamentos.map(x => ({ tipo: x.tipo, valor: +x.valor || 0, data: x.data, categoriaId: x.categoriaId || "", descricao: x.descricao || "", efetivada: !!x.efetivada, cartao: !!x.cartaoId })),
       categorias: categorias.map(x => ({ id: x.id, nome: x.nome, icone: x.icone || "" })),
-      projetos: projetos.map(x => ({ id: x.id, nome: x.nome, valor: +x.valor || 0, data: x.data || "" })),
+      projetos: projetos.map(x => ({ id: x.id, nome: x.nome, valor: +x.valor || 0, data: x.data || "", status: x.status || "" })),
       movProjeto: movProjeto.map(x => ({ projetoId: x.projetoId, tipo: x.tipo, valor: +x.valor || 0, data: x.data || "" }))
     };
   }
@@ -179,6 +180,45 @@ async function gravar(F, db, u, { destino, tipo, d }) {
   throw new Error("destino inválido");
 }
 
+// ---------- Saúde (peso, altura e medições da balança) ----------
+// Fica na conta do Meu Financeiro: users/{uid}/saude (uma medição por documento) e users/{uid}/config/saude (perfil)
+const METRICAS = ["peso", "imc", "gordura", "musculo", "agua", "osso", "visceral", "tmb", "idadeMetabolica", "proteina", "massaMagra", "gorduraSubcutanea", "musculoEsqueletico"];
+function modoSaude(F, db, u) {
+  const col = F.collection(db, "users", u.uid, "saude"), perfil = F.doc(db, "users", u.uid, "config", "saude");
+  const dados = { perfil: null, medicoes: [] };
+  const mandar = () => enviar({ estado: "ok", dados });
+  F.onSnapshot(perfil, s => { dados.perfil = s.exists() ? s.data() : {}; mandar(); }, e => enviar({ estado: "erro", erro: e.code || e.message }));
+  F.onSnapshot(F.query(col, F.orderBy("data", "desc"), F.limit(400)), s => { dados.medicoes = s.docs.map(d => ({ id: d.id, ...d.data(), criado: undefined })); mandar(); }, () => {});
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisSaude) return;
+    const { req, acao, d = {} } = e.data.jarvisSaude;
+    try {
+      if (acao === "perfil") {
+        const o = {};
+        if (d.altura != null) { const a = Number(d.altura); if (!(a >= 100 && a <= 250)) throw new Error("altura inválida"); o.altura = Math.round(a); }
+        if (d.nascimento != null) o.nascimento = diaOk(d.nascimento) ? d.nascimento : "";
+        if (d.sexo != null) o.sexo = ["m", "f"].includes(d.sexo) ? d.sexo : "";
+        if (d.meta != null) { const m = Number(d.meta); o.meta = m > 20 && m < 400 ? Math.round(m * 10) / 10 : null; }
+        await F.setDoc(perfil, o, { merge: true });
+      } else if (acao === "medicao") {
+        const lista = Array.isArray(d.lista) ? d.lista.slice(0, 200) : [d];
+        const b = F.writeBatch(db);
+        for (const x of lista) {
+          if (!diaOk(x.data)) throw new Error("data inválida");
+          const o = { data: x.data, hora: /^\d{2}:\d{2}$/.test(x.hora || "") ? x.hora : "", origem: txt(x.origem, 40) || "manual", ts: Date.now() };
+          for (const k of METRICAS) { const n = Number(x[k]); if (x[k] !== "" && x[k] != null && isFinite(n) && n > 0) o[k] = Math.round(n * 100) / 100; }
+          if (!(o.peso > 20 && o.peso < 400)) throw new Error("peso inválido");
+          b.set(F.doc(col), o);
+        }
+        await b.commit();
+      } else if (acao === "apagar") {
+        await F.deleteDoc(F.doc(col, txt(d.id, 60)));
+      } else throw new Error("ação inválida");
+      enviar({ estado: "salvo", req });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 function modoLancar(F, db, u) {
   const mandarOpcoes = () => opcoes(F, db, u.uid).then(o => enviar({ estado: "ok", opcoes: o }), e => enviar({ estado: "erro", erro: e.code || e.message }));
   mandarOpcoes();
@@ -210,6 +250,7 @@ function modoLancar(F, db, u) {
       if (!u) return enviar({ estado: "sem-login" });
       if (pedido === "casa") return ouvirCasa(F, db, u.uid);
       if (modo === "lancar") return modoLancar(F, db, u);
+      if (modo === "saude" && p === "financas") return modoSaude(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });

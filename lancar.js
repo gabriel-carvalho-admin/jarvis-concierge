@@ -316,4 +316,4 @@ document.addEventListener("click", e => {
 });
 export function iniciarHistorico() { ponte("financas"); }
 
-export function abrirLancar() { rascunho = {}; abrir(); }
+export function abrirLancar(op = {}) { form.innerHTML = ""; rascunho = op.data ? { data: op.data } : {}; if (op.destino) { mem.destino = op.destino; destino = DEST.find(d => d.id === op.destino) || destino; if (op.tipo) mem["tipo-" + op.destino] = op.tipo; } abrir(); }

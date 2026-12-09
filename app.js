@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.6.0";
+const VERSAO = "1.7.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -92,7 +92,7 @@ function desenharAreas() {
 // ---------- Visor (abre o painel dentro do app) ----------
 function abrir(id) { location.hash = "#/p/" + id; }
 function aba(nome) {
-  for (const n of ["paineis", "relatorios", "casa"]) {
+  for (const n of ["inicio", "paineis", "relatorios", "casa"]) {
     $("#aba-" + n).hidden = n !== nome;
     $("#tab-" + n).classList.toggle("on", n === nome);
     $("#tab-" + n).setAttribute("aria-selected", n === nome);
@@ -100,13 +100,15 @@ function aba(nome) {
   dispatchEvent(new CustomEvent("jarvis:aba", { detail: nome }));
   if (nome === "relatorios") import("./relatorios.js").then(m => m.mostrar());
   if (nome === "casa") import("./casa.js").then(m => m.mostrar());
+  if (nome === "inicio") import("./inicio.js").then(m => m.mostrar());
 }
 function rota() {
   if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba("relatorios"); return; }
   if (location.hash.startsWith("#/casa")) { fecharVisor(); aba("casa"); return; }
+  if (location.hash.startsWith("#/paineis")) { fecharVisor(); aba("paineis"); return; }
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const s = m && ATALHOS[m[1]];
-  if (!s || !s.url) { fecharVisor(); aba("paineis"); return; }
+  if (!s || !s.url) { fecharVisor(); aba("inicio"); return; }
   marcarRecente(s.id);
   $("#visor-nome").textContent = s.nome;
   $("#visor-area").textContent = s.area.nome;
@@ -131,7 +133,7 @@ function fecharVisor() {
 $("#quadro").addEventListener("load", () => { $("#carregando").hidden = true; });
 $("#voltar").addEventListener("click", () => {
   if (history.length > 1 && location.hash) history.back();
-  else location.hash = "";
+  else location.hash = "#/paineis";
 });
 $("#recarregar").addEventListener("click", () => {
   const q = $("#quadro");
