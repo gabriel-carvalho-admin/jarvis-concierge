@@ -333,7 +333,7 @@ html.lz-on{overflow:hidden}
 .tp-dia{grid-column:1/-1;list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tp-dia li{background:var(--bg2);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;min-width:0}
 .tp-dia small{color:var(--mut);font-size:11px}.tp-dia b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tp-horas{list-style:none;margin:12px 0 0;padding:0 0 4px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.tp-horas{list-style:none;margin:12px 0 0;padding:0 0 4px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--linha) transparent}
 .tp-horas li{flex:none;width:50px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--bg2);border-radius:10px;padding:6px 0}
 .tp-horas small{color:var(--mut);font-size:11px}.tp-horas small.chuva{color:#6fb2ff;font-weight:700}.tp-horas b{font-size:13.5px}
 /* importante */
