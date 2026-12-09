@@ -87,6 +87,28 @@ function ritmo() {
 }
 const sinal = (v, c = 1, u = " kg") => v == null ? "—" : (v > 0.05 ? "+" : v < -0.05 ? "−" : "") + n1(Math.abs(v), c) + u;
 
+// Quando chega na meta: no ritmo atual (se estiver indo na direção certa) ou num ritmo saudável de 0,5 kg/semana
+function previsaoMeta(falta, r) {
+  const semanas = r != null && r < -0.1 ? falta / -r : falta / 0.5;
+  if (!(semanas > 0) || semanas > 156) return "";
+  const d = new Date(); d.setDate(d.getDate() + Math.round(semanas * 7));
+  const quando = d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(".", "").replace(" de ", "/");
+  return `<br>${r != null && r < -0.1 ? "no ritmo atual" : "perdendo 0,5 kg/semana"}: ~${quando}`;
+}
+// Régua de peso com as faixas do IMC para a sua altura (igual à da balança), com você e a meta marcados
+function regua(peso, alt) {
+  const k = (alt / 100) ** 2, lim = [18.5 * k, 25 * k, 30 * k], lo = Math.min(lim[0] - 8, peso - 3, perfil.meta || 1e9), hi = Math.max(lim[2] + 10, peso + 3);
+  const x = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  const faixas = [[lo, lim[0], "Baixo", "#6fb2ff"], [lim[0], lim[1], "Saudável", "#00a888"], [lim[1], lim[2], "Alto", "#d28e05"], [lim[2], hi, "Obeso", "#e66767"]];
+  return `<div class="sd-regua" role="img" aria-label="Seu peso ${n1(peso)} kg na faixa ${faixas.find(f => peso >= f[0] && peso < f[1])?.[2] || ""}">
+    <div class="sd-r-barra">${faixas.map(([a, b, , c]) => `<i style="left:${x(a)};width:calc(${x(b)} - ${x(a)} - 3px);background:${c}"></i>`).join("")}
+      ${perfil.meta ? `<em class="sd-r-meta" style="left:${x(perfil.meta)}" title="Meta ${n1(perfil.meta)} kg"></em>` : ""}
+      <b class="sd-r-voce" style="left:${x(peso)}"><span>${n1(peso)}</span></b></div>
+    <div class="sd-r-lim">${lim.map(v => `<small style="left:${x(v)}">${n1(v)}</small>`).join("")}</div>
+    <div class="sd-r-nomes">${faixas.map(([a, b, n]) => `<small style="left:calc((${x(a)} + ${x(b)}) / 2)">${n}</small>`).join("")}</div>
+    ${perfil.meta ? `<p class="sd-r-leg"><em class="sd-r-meta-ic"></em> sua meta (${n1(perfil.meta)} kg)</p>` : ""}</div>`;
+}
+
 // ---------- Desenho ----------
 let metrica = "peso", periodo = 90, confirmarApagar = "";
 function desenhar() {
@@ -110,30 +132,35 @@ function desenhar() {
   const falta = perfil.meta ? u.peso - perfil.meta : null;
   const g = u.gordura, fg = faixaGordura(g), mg = g ? u.peso * g / 100 : null, mm = u.massaMagra || (g ? u.peso - mg : null);
   const kpi = (rot, val, sub, cor) => `<div class="sd-kpi"${cor ? ` style="--c:${cor}"` : ""}><small>${rot}</small><b>${val}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  // Avaliação de cada medida: bom (verde), atenção (amarelo) ou alto (vermelho)
+  const BOM = "bom", ATN = "atencao", RUIM = "ruim";
   const compos = MED.filter(([k]) => !["peso", "imc"].includes(k) && u[k] != null).map(([k, nome, un, , , cs]) => {
-    let nota = "";
-    if (k === "gordura" && fg) nota = fg.t;
-    if (k === "visceral") nota = u[k] <= 12 ? "saudável" : "alto";
-    if (k === "agua" && perfil.sexo) { const [a, b] = perfil.sexo === "m" ? [50, 65] : [45, 60]; nota = u[k] < a ? "abaixo do ideal" : u[k] > b ? "acima" : "dentro do ideal"; }
-    if (k === "idadeMetabolica" && idade() != null) nota = u[k] <= idade() ? "≤ sua idade 👍" : "acima da sua idade";
-    return `<li><small>${nome}</small><b>${n1(u[k], cs)}${un ? " " + un : ""}</b>${nota ? `<span>${nota}</span>` : ""}</li>`;
+    let nota = null; const v = u[k];
+    if (k === "gordura" && fg) nota = [fg.t, fg.t === "acima do recomendado" ? RUIM : BOM];
+    if (k === "visceral") nota = v <= 9 ? ["saudável", BOM] : v <= 14 ? ["atenção", ATN] : ["alta", RUIM];
+    if (k === "agua" && perfil.sexo) { const [a, b] = perfil.sexo === "m" ? [50, 65] : [45, 60]; nota = v < a ? ["abaixo do ideal", ATN] : v > b ? ["acima do ideal", ATN] : ["dentro do ideal", BOM]; }
+    if (k === "proteina") nota = v < 16 ? ["abaixo do ideal", ATN] : v <= 20 ? ["saudável", BOM] : ["acima", ATN];
+    if (k === "idadeMetabolica" && idade() != null) nota = v <= idade() ? ["igual ou menor que sua idade", BOM] : [`${v - idade()} anos acima da sua idade`, v - idade() > 5 ? RUIM : ATN];
+    if (k === "musculo" && u.peso) nota = [`${n1(v / u.peso * 100, 0)}% do seu peso`, null];
+    return `<li><small>${nome}</small><b>${n1(v, cs)}${un ? " " + un : ""}</b>${nota ? `<span class="${nota[1] ? "sd-" + nota[1] : ""}">${nota[0]}</span>` : ""}</li>`;
   }).join("");
   const metricas = ["peso", "imc", "gordura", "musculo", "agua", "visceral"].filter(k => k === "peso" || k === "imc" && alt || medicoes.some(m => m[k] != null));
   if (!metricas.includes(metrica)) metrica = "peso";
   c.innerHTML = cab + `<div class="sd-kpis">
       ${kpi("Peso atual", n1(u.peso) + " kg", `${dmy(u.data)}${u.hora ? " às " + u.hora : ""}`)}
       ${kpi("IMC", imc ? n1(imc) : "—", fx ? fx.t : alt ? "" : `<button type="button" class="ini-link" data-sd="perfil">informe a altura</button>`, fx?.c)}
-      ${kpi("Em 7 dias", s7 ? sinal(u.peso - s7.peso) : "—", s7 ? "desde " + dm(s7.data) : "sem pesagem antes")}
-      ${kpi("Em 30 dias", s30 ? sinal(u.peso - s30.peso) : "—", r != null ? `ritmo ${sinal(r, 2, " kg")}/semana` : s30 ? "desde " + dm(s30.data) : "sem pesagem antes")}
+      ${medicoes.length > 1 ? kpi("Desde a anterior", sinal(u.peso - medicoes[1].peso), "em " + dm(medicoes[1].data), u.peso - medicoes[1].peso < -0.05 ? "#00a888" : u.peso - medicoes[1].peso > 0.05 ? "#e76624" : "") : ""}
+      ${s30 && s30 !== medicoes[1] ? kpi("Em 30 dias", sinal(u.peso - s30.peso), r != null ? `ritmo ${sinal(r, 2, " kg")}/semana` : "desde " + dm(s30.data)) : ""}
       ${faixa ? kpi("Peso saudável p/ sua altura", `${n1(faixa[0], 0)}–${n1(faixa[1], 0)} kg`, u.peso > faixa[1] ? `${n1(u.peso - faixa[1])} kg acima` : u.peso < faixa[0] ? `${n1(faixa[0] - u.peso)} kg abaixo` : "você está na faixa ✓") : ""}
-      ${falta != null ? kpi("Meta", n1(perfil.meta) + " kg", Math.abs(falta) < 0.1 ? "meta alcançada 🎉" : falta > 0 ? `faltam ${n1(falta)} kg` : `${n1(-falta)} kg abaixo da meta`) : ""}
+      ${falta != null ? kpi("Meta", n1(perfil.meta) + " kg", Math.abs(falta) < 0.1 ? "meta alcançada 🎉" : falta > 0 ? `faltam ${n1(falta)} kg${previsaoMeta(falta, r)}` : `${n1(-falta)} kg abaixo da meta`) : `<div class="sd-kpi"><small>Meta</small><button type="button" class="ini-link sd-defmeta" data-sd="perfil">Definir meta de peso</button></div>`}
     </div>
+    ${alt ? regua(u.peso, alt) : ""}
     ${compos ? `<h4 class="sd-sub">Composição corporal · ${dmy(u.data)}</h4><ul class="sd-comp">${compos}${mg ? `<li><small>Massa de gordura</small><b>${n1(mg)} kg</b></li>` : ""}${mm && !u.massaMagra ? `<li><small>Massa magra</small><b>${n1(mm)} kg</b></li>` : ""}</ul>` : ""}
-    <div class="sd-graf-cab">
+    ${medicoes.length < 2 ? `<p class="ini-mut sd-prox">📈 A partir da próxima pesagem aparece aqui o gráfico da sua evolução. Pesar sempre no mesmo horário deixa a comparação mais justa.</p>` : `<div class="sd-graf-cab">
       <div class="sd-chips" role="radiogroup" aria-label="Medida">${metricas.map(k => `<button type="button" role="radio" aria-checked="${k === metrica}" data-met="${k}">${MEDI[k][1]}</button>`).join("")}</div>
       <div class="sd-chips" role="radiogroup" aria-label="Período">${[[30, "30d"], [90, "90d"], [365, "1 ano"], [0, "Tudo"]].map(([v, n]) => `<button type="button" role="radio" aria-checked="${v === periodo}" data-per="${v}">${n}</button>`).join("")}</div>
     </div>
-    <div class="sd-graf" id="sd-graf"></div>
+    <div class="sd-graf" id="sd-graf"></div>`}
     <details class="sd-hist"><summary>Histórico (${medicoes.length} pesage${medicoes.length > 1 ? "ns" : "m"})</summary>
       <ul>${medicoes.slice(0, 30).map(m => `<li><span>${dmy(m.data)}${m.hora ? " " + m.hora : ""}</span><b>${n1(m.peso)} kg</b><small>${[m.gordura != null ? n1(m.gordura) + "% gord." : "", m.musculo != null ? n1(m.musculo) + " kg músc." : "", ["pdf", "balanca"].includes(m.origem) ? "balança" : ""].filter(Boolean).join(" · ")}</small>
         <button type="button" class="sd-x" data-apagar="${m.id}" aria-label="Apagar pesagem de ${dmy(m.data)}">${confirmarApagar === m.id ? "Apagar?" : "✕"}</button></li>`).join("")}</ul></details>
@@ -167,7 +194,7 @@ function grafico() {
     ${pts.length <= 60 ? pts.map((m, i) => `<circle cx="${X(ts[i])}" cy="${Y(vs[i])}" r="4" class="sd-pt"/>`).join("") : ""}
     <line class="sd-cursor" y1="${pt0}" y2="${H - pb}" visibility="hidden"/><circle class="sd-foco" r="6" visibility="hidden"/></svg>
     <div class="sd-dica" hidden></div>
-    ${faixa ? `<p class="sd-leg"><i></i>faixa de peso saudável para ${alt} cm</p>` : ""}`;
+    ${banda ? `<p class="sd-leg"><i></i>faixa de peso saudável para ${alt} cm</p>` : ""}`;
   const svg = alvo.querySelector("svg"), cur = svg.querySelector(".sd-cursor"), foco = svg.querySelector(".sd-foco"), dica = alvo.querySelector(".sd-dica");
   const mover = e => {
     const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
