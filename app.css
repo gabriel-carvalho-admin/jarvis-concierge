@@ -98,18 +98,29 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .inicio{padding-bottom:calc(96px + var(--base))}
 
 /* ---------- Abas ---------- */
-/* Abas: coluna vertical fixa do lado esquerdo, botões pequenos com emoji (como o menu do Meu Financeiro) */
-.abas{position:fixed;left:calc(10px + env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:20;display:flex;flex-direction:column;gap:4px;
-  background:var(--bg2);border:1px solid var(--linha);border-radius:16px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.abas a{width:52px;padding:7px 0 5px;border-radius:12px;color:var(--mut);text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}
-.abas a span{font-size:20px;line-height:1;filter:grayscale(.6);opacity:.75}
-.abas a small{font-size:9.5px;font-weight:600;letter-spacing:.01em}
-.abas a:hover{background:var(--card)}
-.abas a.on{background:var(--card2);color:var(--txt);box-shadow:inset 0 0 0 1px var(--acento)}
+/* Abas no estilo do Meu Financeiro: barra lateral colada à esquerda (só ícones) no computador e barra embaixo no celular */
+.abas{position:fixed;left:0;top:0;bottom:0;width:64px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:4px;
+  background:var(--card);border-right:1px solid var(--linha);padding:calc(14px + var(--topo)) 0 14px}
+.abas a{width:44px;height:42px;border-radius:12px;color:var(--mut);text-decoration:none;display:grid;place-items:center;position:relative}
+.abas a span{font-size:20px;line-height:1;filter:grayscale(1);opacity:.7}
+.abas a small{display:none}
+.abas a:hover{background:var(--bg2)}
+.abas a.on{background:color-mix(in srgb,var(--acento) 16%,transparent)}
 .abas a.on span{filter:none;opacity:1}
-.abas-fin{border-top:1px solid var(--linha);border-radius:0 0 12px 12px!important;margin-top:2px;padding-top:9px!important}
-.inicio{padding-left:calc(84px + env(safe-area-inset-left))!important}
-@media (max-width:560px){.abas{left:calc(4px + env(safe-area-inset-left));padding:4px;gap:2px}.abas a{width:44px;padding:6px 0 4px}.abas a span{font-size:18px}.abas a small{font-size:8.5px}.inicio{padding-left:calc(56px + env(safe-area-inset-left))!important;padding-right:12px!important}}
+.abas a:hover::after{content:attr(title);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:var(--card2);border:1px solid var(--linha);color:var(--txt);font-size:12.5px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.abas-fin{margin-top:6px}
+.abas-fin::before{content:"";position:absolute;top:-6px;left:6px;right:6px;border-top:1px solid var(--linha)}
+.inicio{padding-left:calc(64px + 24px + env(safe-area-inset-left))!important}
+@media (max-width:720px){
+  .abas{top:auto;right:0;width:auto;height:auto;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--linha);padding:6px 4px calc(6px + var(--base))}
+  .abas a{width:58px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .abas a small{display:block;font-size:10px;font-weight:600}
+  .abas a.on{color:var(--acento)}
+  .abas a:hover::after{display:none}
+  .abas-fin{margin-top:0}.abas-fin::before{display:none}
+  .inicio{padding-left:18px!important;padding-bottom:calc(110px + var(--base))!important}
+  .ferr{bottom:calc(76px + var(--base))!important}
+}
 .abas a:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 
 /* ---------- Relatórios ---------- */
