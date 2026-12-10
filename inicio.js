@@ -1,6 +1,7 @@
 // Aba Início: visão geral do dia. Previsão do tempo ao vivo, o que é importante hoje e o calendário do mês.
 // Os dados dos painéis vêm pela ponte (mesmo login de cada painel); o tempo vem do Open-Meteo (gratuito, sem chave).
 import { brl } from "./graficos.js";
+import { resumo as resumoManut, tela as telaManut, ligar as ligarManut } from "./manutencao.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -115,8 +116,8 @@ function itensImportantes() {
     const ontem = somaDias(h, -1), cx = new Set(S.caixa.map(c => c.dia));
     if (!cx.has(ontem)) itens.push({ cor: "#3fbf6a", ic: "🧾", t: "Suco Verde: fechamento de ontem não lançado", s: `Dia ${dm(ontem)} ainda sem caixa`, lancar: { destino: "sucoverde", tipo: "fechamento", data: ontem } });
   }
-  if (F?.veiculos) for (const v of F.veiculos) { const p = infoVeiculo(v, F).prox; if (!p || p.estimada) continue;
-    if ((p.faltaKm != null && p.faltaKm <= 500) || (p.faltaDias != null && p.faltaDias <= 15)) itens.push({ cor: "#d28e05", ic: "🔧", t: `Revisão do ${esc(v.nome)}`, s: [p.faltaKm != null ? (p.faltaKm <= 0 ? `passou ${kmF(-p.faltaKm)} km` : `faltam ${kmF(p.faltaKm)} km`) : "", p.faltaDias != null ? (p.faltaDias < 0 ? `venceu há ${-p.faltaDias} dias` : `em ${p.faltaDias} dias`) : ""].filter(Boolean).join(" · "), abrir: "financeiro" }); }
+  if (F?.veiculos) for (const v of F.veiculos) { const m = manutDe(v, F), atr = m.itens.filter(r => r.status === "atrasada"), br = m.itens.filter(r => r.status === "breve");
+    if (atr.length || br.length) itens.push({ cor: atr.length ? "#e5534b" : "#d28e05", ic: "🔧", t: `${esc(v.nome)}: ${atr.length ? atr.length + (atr.length === 1 ? " manutenção atrasada" : " manutenções atrasadas") : br.length + (br.length === 1 ? " manutenção em breve" : " manutenções em breve")}`, s: esc((atr[0] || br[0]).nome), veic: v.id }); }
   if (saude?.dias != null && saude.dias >= 7) itens.push({ cor: "#00a888", ic: "⚖️", t: "Hora de se pesar", s: `Última pesagem há ${saude.dias} dias`, saude: true });
   return itens;
 }
@@ -130,7 +131,8 @@ function desenharImportante() {
     ${semLogin.length ? `<p class="ini-mut">Entre no ${semLogin.join(" e na ")} neste aparelho para ver os avisos de lá.</p>` : ""}`;
   c.querySelectorAll("[data-imp]").forEach(b => b.addEventListener("click", () => {
     const x = itens[+b.dataset.imp];
-    if (x.abrir) location.hash = "#/p/" + x.abrir;
+    if (x.veic) abrirManut(x.veic);
+    else if (x.abrir) location.hash = "#/p/" + x.abrir;
     else if (x.lancar) import("./lancar.js").then(m => m.abrirLancar(x.lancar));
     else if (x.saude) import("./saude.js").then(m => m.novaPesagem());
   }));
@@ -268,7 +270,8 @@ const ehComb = l => l.litros > 0 || /combust|gasolina|etanol|[aá]lcool|diesel|g
 const ehRev = l => /revis/i.test(l.texto);
 function infoVeiculo(v, F) {
   const ds = F.despVeic.filter(l => l.veiculoId === v.id).sort((a, b) => a.data.localeCompare(b.data) || a.km - b.km);
-  const comKm = ds.filter(l => l.km > 0), kmAtual = comKm.at(-1) || null;
+  const comKm = ds.filter(l => l.km > 0), odo = F.manutencao?.[v.id]?.odometro;
+  let kmAtual = comKm.at(-1) || null; if (odo?.km && (!kmAtual || odo.km >= kmAtual.km)) kmAtual = odo;
   const ab = ds.filter(ehComb), ult = ab.at(-1) || null;
   // Consumo: entre tanques cheios (mesma regra do Meu Financeiro). Média = primeiro ao último cheio; último = entre os dois últimos cheios.
   const comL = ds.filter(l => l.litros > 0 && l.km > 0), cheios = comL.map((l, i) => l.cheio ? i : -1).filter(i => i >= 0);
@@ -296,7 +299,7 @@ function desenharVeiculos() {
   c.innerHTML = cab + `<div class="vc">${F.veiculos.sort((a, b) => a.nome.localeCompare(b.nome)).map(v => {
     const x = infoVeiculo(v, F), u = x.ult, p = x.prox;
     const preco = u && u.litros > 0 ? ` · ${brl(u.valor / u.litros)}/L` : "";
-    let rev = `<span class="ini-mut">sem revisão registrada</span>`, cor = "";
+    let rev = "", cor = "";
     if (p) {
       const partes = [];
       if (p.faltaKm != null) partes.push(p.faltaKm <= 0 ? `passou ${kmF(-p.faltaKm)} km` : `faltam ${kmF(p.faltaKm)} km`);
@@ -311,16 +314,40 @@ function desenharVeiculos() {
       <dl>
         <div><dt>⛽ Último abastecimento</dt><dd>${u ? `<b>${dm(u.data)} · ${brl(u.valor)}</b><small>${u.litros ? fx(u.litros) + " L" + preco : "sem litros"}${u.km ? " · " + kmF(u.km) + " km" : ""}</small>` : `<span class="ini-mut">nenhum ainda</span>`}</dd></div>
         <div><dt>📈 Consumo</dt><dd>${x.media ? `<b>${fx(x.media)} km/L</b><small>${x.ultimo && Math.abs(x.ultimo - x.media) > 0.05 ? `último tanque ${fx(x.ultimo)} km/L` : "média"}</small>` : `<small>precisa de 2 tanques cheios com km e litros</small>`}</dd></div>
-        <div><dt>🔧 Próxima revisão <button type="button" class="ini-link vc-ed" data-rev="${v.id}">ajustar</button></dt><dd>${rev}</dd></div>
+        <div><dt>🔧 Manutenções <button type="button" class="ini-link vc-ed" data-manut="${v.id}">ver plano ›</button></dt><dd>${manutLinha(v, F)}</dd></div>
       </dl></article>`;
   }).join("")}</div>`;
 }
+// Plano do manual (manutencao.js, o mesmo do Meu Financeiro). Config em config/manutencao da conta do Financeiro.
+const manutDe = (v, F) => resumoManut(v, F.manutencao?.[v.id] || {}, F.despVeic.filter(l => l.veiculoId === v.id));
+function manutLinha(v, F) {
+  const m = manutDe(v, F), c = m.cont, t = m.top;
+  const chips = [c.atrasada ? `<b class="vc-ruim">${c.atrasada} atrasada${c.atrasada > 1 ? "s" : ""}</b>` : "", c.breve ? `<b class="vc-atencao">${c.breve} em breve</b>` : "", c.emdia ? `<span class="vc-bom">${c.emdia} em dia</span>` : "", c.confirmar ? `<span class="ini-mut">${c.confirmar} p/ confirmar</span>` : ""].filter(Boolean).join(" · ");
+  const prox = t ? `<small>${t.status === "atrasada" ? "Atrasada" : "Próxima"}: ${esc(t.nome)}${t.kmAlvo ? " · " + kmF(t.kmAlvo) + " km" : ""}${t.dataAlvo ? " · " + dm(t.dataAlvo) + "/" + t.dataAlvo.slice(2, 4) : ""}</small>` : `<small>Toque em "ver plano" e registre o que já fez.</small>`;
+  return `<span>${chips || "—"}</span>${prox}`;
+}
+function abrirManut(id) {
+  const F = dados.financas, v = F?.veiculos?.find(x => x.id === id); if (!v) return;
+  const f = document.createElement("div"); f.className = "lz-fundo";
+  f.innerHTML = `<div class="lz lz-largo-m vc-modal" role="dialog" aria-modal="true" aria-label="Manutenções do ${esc(v.nome)}" style="--c:#00a888">
+    <header class="lz-cab"><b>${VICO[v.tipo] || "🚗"} ${esc(v.nome)} · Manutenções</b><button type="button" class="lz-x" aria-label="Fechar">×</button></header><div class="vc-mt"></div></div>`;
+  document.body.append(f); document.documentElement.classList.add("lz-on");
+  const fechar = () => { f.remove(); document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
+  const tecla = e => { if (e.key === "Escape") fechar(); };
+  addEventListener("keydown", tecla);
+  f.addEventListener("click", e => { if (e.target === f || e.target.closest(".lz-x")) fechar(); });
+  const raiz = f.querySelector(".vc-mt");
+  const ctx = { veiculo: v, cfg: F.manutencao?.[v.id] || {}, despesas: F.despVeic.filter(l => l.veiculoId === v.id) };
+  const desenhar = c => { raiz.innerHTML = telaManut(c); };
+  desenhar(ctx);
+  ligarManut(raiz, ctx, async cfg => {
+    const ok = await import("./saude.js").then(m => m.salvarManutencao(v.id, cfg));
+    if (ok) { F.manutencao = { ...(F.manutencao || {}), [v.id]: cfg }; redesenhar(); }
+    return ok;
+  }, desenhar);
+}
 document.addEventListener("click", e => {
-  const b = e.target.closest("#ini-veiculos [data-rev]"); if (!b) return;
-  const F = dados.financas, v = F.veiculos.find(x => x.id === b.dataset.rev), x = infoVeiculo(v, F), pl = F.revisao?.[v.id] || {};
-  import("./saude.js").then(m => m.planoRevisao(v, {
-    data: pl.data || x.ultRev?.data || "", km: pl.km || x.ultRev?.km || "", cadaKm: pl.cadaKm ?? 10000, cadaMeses: pl.cadaMeses ?? 12, kmAtual: x.kmAtual?.km
-  }, () => { dadosT = 0; carregarDados(true); }));
+  const b = e.target.closest("#ini-veiculos [data-manut]"); if (b) abrirManut(b.dataset.manut);
 });
 
 // ---------- Hábitos do dia ----------

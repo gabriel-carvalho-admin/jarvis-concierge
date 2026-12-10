@@ -530,3 +530,5 @@ export function planoRevisao(v, d, depois) {
     });
 }
 export function salvarHabito(d) { ponte(); return pedir("habito", d); }
+// Plano do manual de um veículo (card Veículos): grava config/manutencao do Meu Financeiro
+export async function salvarManutencao(id, cfg) { ponte(); const r = await pedir("manutencao", { id, cfg }); return r.estado === "salvo"; }

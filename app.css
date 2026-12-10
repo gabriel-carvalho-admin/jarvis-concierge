@@ -574,3 +574,4 @@ html.lz-on{overflow:hidden}
 .fm-modal textarea{border-radius:10px;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;padding:8px 10px;resize:vertical;width:100%;box-sizing:border-box}
 .fm-apagar{margin-right:auto;color:#ff8a7a}
 @media (max-width:560px){.fm-kpis{grid-template-columns:repeat(3,1fr)}.fm-dist{grid-column:1/-1;justify-self:stretch;max-width:none}.fm-fila{grid-auto-columns:96px}}
+.vc-modal{width:min(700px,100%)}.vc-modal .mt{color:var(--txt)}.vc dd>span{font-size:13px}
