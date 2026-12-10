@@ -219,3 +219,21 @@ function abrir(x = null) {
 
 export function mostrar() { ponte(); desenhar(); }
 export { abrir as adicionarFilme };
+
+// Janela de detalhes (tocar no card): números do diário e a lista completa por mês
+export function detalhes() {
+  if (estado !== "ok") return `<p class="ini-mut">${estado === "sem-login" ? "Entre no Meu Financeiro neste aparelho para ver seu diário." : "Carregando…"}</p>`;
+  if (!itens.length) return `<p class="ini-mut">Nada registrado ainda. Toque em "+ Assisti" no card.</p>`;
+  const notas = itens.filter(x => x.nota > 0), media = notas.length ? notas.reduce((s, x) => s + x.nota, 0) / notas.length : 0;
+  const anos = {}; itens.forEach(x => { anos[x.data.slice(0, 4)] = (anos[x.data.slice(0, 4)] || 0) + 1; });
+  const top = [...notas].sort((a, b) => b.nota - a.nota || (b.curtiu ? 1 : 0) - (a.curtiu ? 1 : 0) || b.data.localeCompare(a.data)).slice(0, 6);
+  const porMes = {}; itens.forEach(x => (porMes[x.data.slice(0, 7)] ||= []).push(x));
+  const MESN = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  return `<div class="dt-kpis"><div><small>Total</small><b>${itens.length}</b><small>${itens.filter(x => x.tipo === "filme").length} filmes · ${itens.filter(x => x.tipo === "serie").length} séries</small></div>
+      <div><small>Nota média</small><b>${media ? n1(media) + " ★" : "—"}</b><small>${notas.length} com nota</small></div>
+      <div><small>Curtidos</small><b>♥ ${itens.filter(x => x.curtiu).length}</b><small>${Math.round(itens.filter(x => x.curtiu).length / itens.length * 100)}% do total</small></div>
+      <div><small>Por ano</small><b>${Object.entries(anos).sort().reverse().slice(0, 3).map(([a, n]) => `${a}: ${n}`).join(" · ")}</b></div></div>
+    ${top.length ? `<section class="dt-sec"><div class="dt-sec-cab"><h4>Suas melhores notas</h4></div><div class="fm-fila">${top.map(x => `<button type="button" class="fm-item" data-fm-id="${esc(x.id)}"><span class="fm-capa">${x.poster ? `<img src="${esc(x.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="fm-sem">${x.tipo === "serie" ? "📺" : "🎬"}<small>${esc(x.titulo)}</small></span>`}</span><b>${esc(x.titulo)}</b>${estrelas(x.nota)}</button>`).join("")}</div></section>` : ""}
+    ${Object.keys(porMes).sort().reverse().map(m => `<section class="dt-sec"><div class="dt-sec-cab"><h4>${MESN[+m.slice(5) - 1]} ${m.slice(0, 4)}</h4><small class="ini-mut">${porMes[m].length}</small></div>
+      <ul class="dt-lista fm-diario">${porMes[m].map(x => `<li data-fm-id="${esc(x.id)}"><span class="fm-dia">${+x.data.slice(8)}</span><span class="dt-tx"><b>${esc(x.titulo)}${x.temporada ? ` <small>T${x.temporada}</small>` : ""}${x.ano ? ` <small>${x.ano}</small>` : ""}</b>${x.resenha ? `<small>${esc(x.resenha.slice(0, 160))}${x.resenha.length > 160 ? "…" : ""}</small>` : ""}</span><span class="dt-dir">${estrelas(x.nota)}${x.curtiu ? ' <i class="fm-cor-t">♥</i>' : ""}${x.revisto ? " ↻" : ""}</span></li>`).join("")}</ul></section>`).join("")}`;
+}

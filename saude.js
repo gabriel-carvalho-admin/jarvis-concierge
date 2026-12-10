@@ -532,3 +532,19 @@ export function planoRevisao(v, d, depois) {
 export function salvarHabito(d) { ponte(); return pedir("habito", d); }
 // Plano do manual de um veículo (card Veículos): grava config/manutencao do Meu Financeiro
 export async function salvarManutencao(id, cfg) { ponte(); const r = await pedir("manutencao", { id, cfg }); return r.estado === "salvo"; }
+// Janela de detalhes (tocar no card Saúde do Início): resumo da evolução e todas as pesagens com as medidas da balança
+export function detalhes() {
+  if (estado !== "ok") return `<p class="ini-mut">Os dados de saúde ficam na conta do Meu Financeiro. Entre nele neste aparelho.</p>`;
+  if (!medicoes.length) return `<p class="ini-mut">Nenhuma pesagem ainda. Use "+ Pesagem" ou "Dados da balança" no card.</p>`;
+  const u = medicoes[0], p = medicoes.at(-1), alt = perfil.altura, dif = u.peso - p.peso, dias = Math.max(1, Math.round((deIso(u.data) - deIso(p.data)) / 864e5));
+  const cols = ["peso", "imc", "gordura", "musculo", "agua", "visceral", "tmb"].filter(k => k === "peso" || medicoes.some(m => m[k] != null) || (k === "imc" && alt));
+  const val = (m, k) => k === "imc" ? (m.imc ?? imcDe(m.peso, alt)) : m[k];
+  const evo = k => { const a = medicoes.find(m => val(m, k) != null), b = [...medicoes].reverse().find(m => val(m, k) != null); return a && b && a !== b ? val(a, k) - val(b, k) : null; };
+  const sinal = (v, c = 1) => v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${n1(Math.abs(v), c)}`;
+  const kp = [["Peso atual", n1(u.peso) + " kg", dmy(u.data)], ["Desde a 1ª pesagem", sinal(dif) + " kg", `${medicoes.length} pesagens em ${dias} dias`], ["Ritmo", sinal(dif / dias * 7, 2) + " kg/semana", ""], ["Meta", perfil.meta ? n1(perfil.meta) + " kg" : "—", perfil.meta ? `faltam ${n1(Math.abs(u.peso - perfil.meta))} kg` : "defina no perfil"]];
+  const ev = cols.filter(k => k !== "peso").map(k => [MEDI[k] || [k, "IMC", ""], evo(k)]).filter(([, v]) => v != null);
+  return `<div class="dt-kpis">${kp.map(([r, v, s]) => `<div><small>${r}</small><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`).join("")}</div>
+    ${ev.length ? `<section class="dt-sec"><div class="dt-sec-cab"><h4>Evolução desde a primeira medida</h4></div><ul class="dt-hbar dt-evo">${ev.map(([m, v]) => `<li><span>${m[1]}</span><b>${sinal(v, m[5] ?? 1)} ${m[2] || ""}</b></li>`).join("")}</ul></section>` : ""}
+    <section class="dt-sec"><div class="dt-sec-cab"><h4>Todas as pesagens</h4></div><div class="dt-tab"><table><thead><tr><th>Data</th>${cols.map(k => `<th>${k === "imc" ? "IMC" : (MEDI[k]?.[1] || k).replace("Gordura corporal", "Gordura").replace("Massa muscular", "Músculo").replace("Água corporal", "Água").replace("Gordura visceral", "Visceral").replace("Metabolismo basal", "TMB")}${MEDI[k]?.[2] && k !== "imc" ? ` <small>${MEDI[k][2]}</small>` : ""}</th>`).join("")}<th>Δ peso</th></tr></thead>
+      <tbody>${medicoes.map((m, i) => { const ant = medicoes[i + 1], d = ant ? m.peso - ant.peso : null; return `<tr><td>${dmy(m.data)}${m.hora ? ` <small>${m.hora}</small>` : ""}</td>${cols.map(k => `<td>${val(m, k) != null ? n1(val(m, k), k === "tmb" || k === "visceral" ? 0 : 1) : "—"}</td>`).join("")}<td class="${d == null ? "" : d > 0 ? "neg" : d < 0 ? "pos" : ""}">${d == null ? "—" : sinal(d)}</td></tr>`; }).join("")}</tbody></table></div></section>`;
+}

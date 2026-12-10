@@ -309,7 +309,7 @@ function desenharVeiculos() {
       cor = vencida ? "ruim" : perto ? "atencao" : "bom";
       rev = `<b class="vc-${cor}">${p.kmAlvo ? kmF(p.kmAlvo) + " km" : ""}${p.kmAlvo && p.dataAlvo ? " ou " : ""}${p.dataAlvo ? dm(p.dataAlvo) + "/" + p.dataAlvo.slice(2, 4) : ""}</b><small>${partes.join(" · ")}${p.estimada ? " · estimada" : ""}</small>`;
     }
-    return `<article class="vc-item" style="--c:${esc(v.cor || "#6d8cff")}">
+    return `<article class="vc-item" data-vid="${esc(v.id)}" style="--c:${esc(v.cor || "#6d8cff")}">
       <header><span class="vc-ic">${VICO[v.tipo] || "🚗"}</span><div><b>${esc(v.nome)}</b><small>${esc(v.placa || "")}</small></div>
         <div class="vc-km"><b>${x.kmAtual ? kmF(x.kmAtual.km) + " km" : "—"}</b><small>${x.kmAtual ? "em " + dm(x.kmAtual.data) : "sem km lançado"}</small></div></header>
       <dl>
@@ -435,3 +435,176 @@ export function mostrar() {
   clearInterval(relogio);
   relogio = setInterval(() => { if (!document.hidden && !$("#aba-inicio").hidden) carregarTempo(); }, 10 * 60 * 1000);
 }
+
+// ---------- Janela de detalhes: tocar em qualquer card do Início abre mais informações ----------
+function janela(titulo, html, cor = "#00a888") {
+  const f = document.createElement("div"); f.className = "lz-fundo";
+  f.innerHTML = `<div class="lz lz-largo-m dt" role="dialog" aria-modal="true" aria-label="${esc(titulo)}" style="--c:${cor}">
+    <header class="lz-cab"><b>${titulo}</b><button type="button" class="lz-x" aria-label="Fechar">×</button></header><div class="dt-corpo">${html}</div></div>`;
+  document.body.append(f); document.documentElement.classList.add("lz-on");
+  const fechar = () => { f.remove(); if (!document.querySelector(".lz-fundo")) document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
+  const tecla = e => { if (e.key === "Escape" && f === [...document.querySelectorAll(".lz-fundo")].at(-1)) fechar(); };
+  addEventListener("keydown", tecla);
+  f.addEventListener("click", e => { if (e.target === f || e.target.closest(".lz-x")) fechar(); if (e.target.closest("a[href^='#']")) fechar(); });
+  setTimeout(() => f.querySelector(".lz-x")?.focus(), 30);
+  return { f, corpo: f.querySelector(".dt-corpo"), fechar };
+}
+const vazio = t => `<p class="ini-mut">${t}</p>`;
+const sec = (t, html, extra = "") => `<section class="dt-sec"><div class="dt-sec-cab"><h4>${t}</h4>${extra}</div>${html}</section>`;
+const kpis = l => `<div class="dt-kpis">${l.map(([r, v, s = "", cls = ""]) => `<div><small>${r}</small><b class="${cls}">${v}</b>${s ? `<small>${s}</small>` : ""}</div>`).join("")}</div>`;
+const linhaL = (ic, t, sub, dir = "", cls = "") => `<li class="${cls}"><span class="dt-ic" aria-hidden="true">${ic}</span><span class="dt-tx"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${dir ? `<span class="dt-dir">${dir}</span>` : ""}</li>`;
+const lista = itens => itens.length ? `<ul class="dt-lista">${itens.join("")}</ul>` : "";
+const diaSem = d => deIso(d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+// Barras verticais simples (valores ≥ 0), com rótulo embaixo e valor no título (hover)
+function barras(vals, cor, fmt = brl, alt = 120) {
+  if (!vals.some(x => x.v)) return `<p class="ini-mut">Sem dados no período.</p>`;
+  const max = Math.max(1, ...vals.map(x => x.v || 0)), w = 100 / vals.length;
+  return `<svg class="dt-bar" viewBox="0 0 100 ${alt + 16}" preserveAspectRatio="none" role="img" aria-label="Gráfico de barras">
+    ${vals.map((x, i) => { const h = (x.v || 0) / max * alt; return `<g><rect x="${i * w + w * .15}" y="${alt - h}" width="${w * .7}" height="${Math.max(h, x.v ? 1 : 0)}" rx="1" fill="${x.cor || cor}"><title>${x.rot}: ${x.v == null ? "—" : fmt(x.v)}</title></rect></g>`; }).join("")}
+  </svg><div class="dt-bar-rot" style="grid-template-columns:repeat(${vals.length},1fr)">${vals.map(x => `<small>${x.rot}</small>`).join("")}</div>`;
+}
+function linhaGraf(vals, cor, fmt) {
+  if (vals.length < 2) return "";
+  const W = 600, H = 140, mn = Math.min(...vals.map(x => x.v)), mx = Math.max(...vals.map(x => x.v)), esp = mx - mn || 1;
+  const pt = (x, i) => [i / (vals.length - 1) * (W - 20) + 10, H - 20 - (x.v - mn) / esp * (H - 40)];
+  const ps = vals.map(pt);
+  return `<svg class="dt-lin" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de linha">
+    <polyline points="${ps.map(p => p.join(",")).join(" ")}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${ps.map((p, i) => i % Math.ceil(vals.length / 8) === 0 || i === vals.length - 1 ? `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${cor}"><title>${vals[i].rot}: ${fmt(vals[i].v)}</title></circle><text x="${p[0]}" y="${p[1] - 8}" text-anchor="middle" class="dt-lin-v">${fmt(vals[i].v)}</text><text x="${p[0]}" y="${H - 4}" text-anchor="middle" class="dt-lin-r">${vals[i].rot}</text>` : "").join("")}
+  </svg>`;
+}
+
+const DETALHE = {
+  "ini-tempo"() {
+    if (!tempo) return janela("Tempo", vazio(tempoErro || "A previsão ainda está carregando."));
+    const l = local || TERESINA, h = tempo.hourly, d = tempo.daily, a = tempo.current;
+    const i0 = Math.max(0, h.time.findIndex(t => t.slice(0, 13) === a.time.slice(0, 13)));
+    const prox = h.time.slice(i0, i0 + 24).map((t, k) => ({ i: i0 + k, t }));
+    const graf = linhaGraf(prox.map(({ i, t }) => ({ rot: t.slice(11, 13) + "h", v: h.temperature_2m[i] })), "#f2994a", v => Math.round(v) + "°");
+    const chuva = barras(prox.map(({ i, t }) => ({ rot: +t.slice(11, 13) % 3 ? "" : t.slice(11, 13) + "h", v: h.precipitation_probability[i] || 0 })), "#338ced", v => v + "%", 60);
+    const dias = (d.time || d.weather_code.map((_, i) => somaDias(hoje(), i))).map((t, i) => { const w = wmo(d.weather_code[i]); return linhaL(w.ic, `${i === 0 ? "Hoje" : i === 1 ? "Amanhã" : diaSem(t) + " " + dm(t)} · ${w.tx}`,
+      `Chuva ${d.precipitation_probability_max[i] ?? 0}%${d.precipitation_sum[i] ? " (" + String(d.precipitation_sum[i]).replace(".", ",") + " mm)" : ""} · UV ${Math.round(d.uv_index_max[i] ?? 0)} · sol ${d.sunrise[i].slice(11, 16)}–${d.sunset[i].slice(11, 16)}`,
+      `<b>${Math.round(d.temperature_2m_max[i])}°</b> <small>${Math.round(d.temperature_2m_min[i])}°</small>`); });
+    janela(`🌤️ Tempo em ${esc(l.nome)}`, kpis([["Agora", Math.round(a.temperature_2m) + "°", "sensação " + Math.round(a.apparent_temperature) + "°"], ["Umidade", a.relative_humidity_2m + "%"], ["Vento", Math.round(a.wind_speed_10m) + " km/h"], ["Chuva hoje", (d.precipitation_probability_max[0] ?? 0) + "%"]])
+      + sec("Temperatura nas próximas 24 horas", graf) + sec("Chance de chuva por hora", chuva) + sec("Próximos 7 dias", lista(dias)), "#f2994a");
+  },
+  "ini-importante"() {
+    const F = dados.financas, S = dados.sucoverde, h = hoje(), partes = [];
+    const conta = l => linhaL(l.tipo === "receita" ? "💰" : "🧾", esc(l.descricao), `${dm(l.data)}${l.data < h ? ` · ${Math.round((deIso(h) - deIso(l.data)) / 864e5)} dias de atraso` : ""}`, `<b class="${l.tipo === "despesa" ? "neg" : "pos"}">${brl(l.valor)}</b>`);
+    if (F) {
+      const pend = F.lancamentos.filter(l => l.tipo === "despesa" && !l.efetivada && !l.cartao).sort((a, b) => a.data.localeCompare(b.data));
+      const grp = [["⚠️ Atrasadas", pend.filter(l => l.data < h)], ["📅 Vencem hoje", pend.filter(l => l.data === h)], ["🗓️ Próximos 7 dias", pend.filter(l => l.data > h && l.data <= somaDias(h, 7))],
+        ["💰 Recebimentos para confirmar", F.lancamentos.filter(l => l.tipo === "receita" && !l.efetivada && l.data <= h)]];
+      for (const [t, ls] of grp) if (ls.length) partes.push(sec(t, lista(ls.map(conta)), `<b class="dt-tot">${brl(ls.reduce((s, l) => s + l.valor, 0))}</b>`));
+      const evs = F.projetos.filter(p => p.data && p.data >= h && p.status !== "concluido").sort((a, b) => a.data.localeCompare(b.data)).slice(0, 6);
+      if (evs.length) partes.push(sec("🎉 Próximos eventos da Dilcar", lista(evs.map(p => linhaL("🎉", esc(p.nome), `${diaSem(p.data)} ${dm(p.data)} · em ${Math.round((deIso(p.data) - deIso(h)) / 864e5)} dias`, p.valor ? brl(p.valor) : "")))));
+      for (const v of F.veiculos || []) { const m = manutDe(v, F), ls = m.itens.filter(r => r.status === "atrasada" || r.status === "breve");
+        if (ls.length) partes.push(sec(`🔧 ${esc(v.nome)}`, lista(ls.map(r => linhaL(r.ic, esc(r.nome), r.status === "atrasada" ? "Atrasada" : "Em breve", "", "dt-" + r.status))), `<button type="button" class="ini-link" data-dt-manut="${v.id}">ver plano ›</button>`)); }
+    }
+    if (S) { const falta = Array.from({ length: 7 }, (_, i) => somaDias(h, -i - 1)).filter(d => !S.caixa.some(c => c.dia === d));
+      if (falta.length) partes.push(sec("🧾 Suco Verde sem fechamento", lista(falta.map(d => linhaL("🧾", `${diaSem(d)} ${dm(d)}`, "caixa não lançado", `<button type="button" class="ini-link" data-dt-fech="${d}">lançar</button>`))))); }
+    if (saude?.medicoes?.length) partes.push(sec("⚖️ Saúde", lista([linhaL("⚖️", `Última pesagem: ${String(saude.medicoes[0].peso).replace(".", ",")} kg`, `${dm(saude.medicoes[0].data)} · há ${saude.dias} dias`)])));
+    janela("📌 Importante hoje", partes.join("") || vazio("✓ Tudo em dia."), "#e66767");
+  },
+  "ini-dinheiro"() {
+    const F = dados.financas, S = dados.sucoverde, R = dados.frutai, h = hoje(), partes = [];
+    if (F) {
+      const real = l => l.efetivada || l.cartao, mes = h.slice(0, 7);
+      const meses = [2, 1, 0].map(n => { const d = deIso(h); d.setDate(1); d.setMonth(d.getMonth() - n); return iso(d).slice(0, 7); });
+      const tot = (m, t) => F.lancamentos.filter(l => l.data.startsWith(m) && real(l) && l.tipo === t).reduce((s, l) => s + l.valor, 0);
+      const des = F.lancamentos.filter(l => l.data.startsWith(mes) && l.data <= h && real(l) && l.tipo === "despesa");
+      const cats = {}; des.forEach(l => { const n = F.categorias.find(c => c.id === l.categoriaId); const k = n ? `${n.icone || ""} ${n.nome}`.trim() : "Sem grupo"; cats[k] = (cats[k] || 0) + l.valor; });
+      const top = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 7), maxC = top[0]?.[1] || 1;
+      const rec = tot(mes, "receita"), dsp = des.reduce((s, l) => s + l.valor, 0);
+      partes.push(sec("👤 Pessoal", kpis([["Entrou no mês", brl(rec), "", "pos"], ["Saiu no mês", brl(dsp), "", "neg"], ["Saldo", brl(rec - dsp), "", rec - dsp < 0 ? "neg" : "pos"]])
+        + `<div class="dt-2">${barras(meses.flatMap(m => [{ rot: MESES[+m.slice(5) - 1].slice(0, 3) + " ↑", v: tot(m, "receita"), cor: "#00a888" }, { rot: "↓", v: tot(m, "despesa"), cor: "#e66767" }]), "#00a888")}</div>
+        <h5 class="dt-h5">Onde mais gastou este mês</h5>${top.length ? `<ul class="dt-hbar">${top.map(([k, v]) => `<li><span>${esc(k)}</span><i style="--p:${v / maxC * 100}%"></i><b>${brl(v)}</b></li>`).join("")}</ul>` : vazio("Nenhum gasto ainda este mês.")}
+        <h5 class="dt-h5">Maiores gastos do mês</h5>${lista(des.sort((a, b) => b.valor - a.valor).slice(0, 5).map(l => linhaL("🧾", esc(l.descricao), dm(l.data), `<b class="neg">${brl(l.valor)}</b>`)))}`,
+        `<a class="ini-link" href="#/p/financeiro">abrir ›</a>`));
+    }
+    const vendas = (nome, cor, fn, abrir) => {
+      const dias = Array.from({ length: 14 }, (_, i) => somaDias(h, i - 14)), vs = dias.map(d => ({ d, v: fn(d) || 0 }));
+      const s7 = vs.slice(7).reduce((s, x) => s + x.v, 0), s7a = vs.slice(0, 7).reduce((s, x) => s + x.v, 0), com = vs.filter(x => x.v), melhor = [...vs].sort((a, b) => b.v - a.v)[0];
+      partes.push(sec(nome, kpis([["Últimos 7 dias", brl(s7), s7a ? seta(s7, s7a) + " vs. 7 dias antes" : ""], ["Média por dia", brl(com.length ? com.reduce((s, x) => s + x.v, 0) / com.length : 0), `${com.length} dias com venda`], ["Melhor dia", melhor?.v ? brl(melhor.v) : "—", melhor?.v ? `${diaSem(melhor.d)} ${dm(melhor.d)}` : ""]])
+        + barras(vs.map(x => ({ rot: x.d.slice(8), v: x.v })), cor), `<a class="ini-link" href="#/p/${abrir}">abrir ›</a>`));
+    };
+    if (S) vendas("🥤 Suco Verde · vendas por dia", "#3fbf6a", d => vendaSV(S, d), "sv-financeiro");
+    if (R) vendas("🍎 Frutaí · vendas por dia", "#f2994a", d => vendaFR(R, d), "fr-financeiro");
+    janela("💵 Dinheiro", partes.join("") || vazio("Entre nos painéis neste aparelho para ver os números."), "#6d8cff");
+  },
+  "ini-agenda"() { agendaJanela(30, "🗓️ Próximos 30 dias"); },
+  "ini-cal"() {
+    const [y, m] = mesCal.split("-").map(Number), n = new Date(y, m, 0).getDate(), dias = [];
+    for (let d = 1; d <= n; d++) { const ds = `${mesCal}-${String(d).padStart(2, "0")}`, ev = eventosDoDia(ds); if (ev.length) dias.push({ ds, ev }); }
+    const todos = dias.flatMap(x => x.ev), soma = k => todos.filter(e => e.k === k).reduce((s, e) => s + (e.v || 0), 0);
+    janela(`📆 ${MESES[m - 1]} de ${y}`, kpis([["A pagar", brl(soma("conta")), `${todos.filter(e => e.k === "conta").length} contas`, "neg"], ["A receber", brl(soma("receber")), `${todos.filter(e => e.k === "receber").length} entradas`, "pos"], ["Eventos Dilcar", todos.filter(e => e.k === "evento").length], ["Pesagens", todos.filter(e => e.k === "peso").length]])
+      + (dias.length ? dias.map(({ ds, ev }) => sec(`${diaSem(ds)} ${dm(ds)}${ds === hoje() ? " · hoje" : ""}`, `<ul class="dt-ev">${ev.map(e => `<li><em class="ct-${e.k}"></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>`)).join("") : vazio("Nada marcado neste mês.")), "#338ced");
+  },
+  "ini-habitos"() {
+    if (saude?.estado !== "ok") return janela("Hábitos", vazio("Os hábitos ficam na conta do Meu Financeiro. Entre nele neste aparelho."));
+    const h = hoje(), dias = Array.from({ length: 14 }, (_, i) => somaDias(h, i - 13)).map(d => ({ d, x: saude.habitos.find(y => y.data === d) || {} }));
+    const comA = dias.filter(z => z.x.agua), comS = dias.filter(z => z.x.sono), trein = dias.filter(z => z.x.treino).length, meta = dias.filter(z => (z.x.agua || 0) >= META_AGUA).length;
+    janela("✅ Hábitos · últimos 14 dias", kpis([["Água por dia", comA.length ? (comA.reduce((s, z) => s + z.x.agua, 0) / comA.length).toFixed(1).replace(".", ",") + " copos" : "—", `meta batida em ${meta} dias`], ["Treinos", trein, `de 14 dias`], ["Sono médio", comS.length ? (comS.reduce((s, z) => s + z.x.sono, 0) / comS.length).toFixed(1).replace(".", ",") + " h" : "—", comS.length ? `${comS.filter(z => z.x.sono >= 7).length} noites com 7 h ou mais` : ""]])
+      + sec("💧 Copos de água", barras(dias.map(z => ({ rot: z.d.slice(8), v: z.x.agua || 0, cor: (z.x.agua || 0) >= META_AGUA ? "#00a888" : "#338ced" })), "#338ced", v => v + " copos", 80))
+      + sec("😴 Horas de sono", barras(dias.map(z => ({ rot: z.d.slice(8), v: z.x.sono || 0, cor: (z.x.sono || 0) >= 7 ? "#a07cf0" : "#6d5a9c" })), "#a07cf0", v => String(v).replace(".", ",") + " h", 80))
+      + sec("🏋️ Treinos", `<div class="dt-trein">${dias.map(z => `<span class="${z.x.treino ? "on" : ""}" title="${dm(z.d)}"><small>${"DSTQQSS"[deIso(z.d).getDay()]}</small>${z.x.treino ? "✓" : "·"}<small>${z.d.slice(8)}</small></span>`).join("")}</div>`), "#338ced");
+  },
+  "ini-casa"() {
+    if (!casaD || casaD.erro) return janela("Casa", vazio("A casa ainda não respondeu. Abra a aba Casa para ver tudo."));
+    const itens = casaD.aparelhos?.itens || [], lig = itens.filter(x => LIG.has(x.s)), off = itens.filter(x => x.s === "unavailable");
+    const porTipo = {}; itens.forEach(x => { const d = x.id.split(".")[0]; porTipo[d] = porTipo[d] || { t: 0, on: 0 }; porTipo[d].t++; if (LIG.has(x.s)) porTipo[d].on++; });
+    const v = casaD.vivo || {}, kw = w => w == null ? "—" : Math.abs(w) >= 1000 ? (Math.abs(w) / 1000).toFixed(1).replace(".", ",") + " kW" : Math.round(Math.abs(w)) + " W";
+    const NOME = { light: "Luzes", switch: "Tomadas e interruptores", input_boolean: "Botões", fan: "Ventiladores", climate: "Ar-condicionado", cover: "Portões e cortinas", lock: "Fechaduras", media_player: "TVs e som", scene: "Cenas", script: "Rotinas" };
+    janela("🏠 Casa agora", kpis([["☀️ Solar", kw(v.solarW)], ["🏠 Consumo", kw(v.casaW ?? (v.solarW != null && v.redeW != null ? Math.max(0, v.solarW + v.redeW) : null))], [v.redeW > 0 ? "🔌 Comprando" : "🔌 Vendendo", kw(v.redeW), "", v.redeW > 0 ? "neg" : "pos"], ["Ligados agora", `${lig.length}`, `de ${itens.length} aparelhos`]])
+      + sec("Por tipo", `<ul class="dt-hbar">${Object.entries(porTipo).sort((a, b) => b[1].t - a[1].t).map(([d, x]) => `<li><span>${ICO[d] || "•"} ${NOME[d] || d}</span><i style="--p:${x.on / x.t * 100}%"></i><b>${x.on} de ${x.t}</b></li>`).join("")}</ul>`)
+      + sec("Ligados agora", lig.length ? lista(lig.map(x => linhaL(ICO[x.id.split(".")[0]] || "•", esc(x.n || x.id), esc(x.s)))) : vazio("Tudo desligado."))
+      + (off.length ? sec("Sem resposta", lista(off.map(x => linhaL("⚠️", esc(x.n || x.id), "indisponível")))) : "")
+      + `<p class="dt-pe"><a class="ini-link" href="#/casa">Abrir a aba Casa para controlar ›</a></p>`, "#f2c94c");
+  },
+  "ini-veiculos"(alvo) {
+    const F = dados.financas; if (!F?.veiculos?.length) return janela("Veículos", vazio("Nenhum veículo no Meu Financeiro ainda."));
+    const vs = [...F.veiculos].sort((a, b) => a.nome.localeCompare(b.nome)); let atual = alvo || vs[0].id;
+    const j = janela("🚗 Veículos", "", "#6d8cff");
+    const desenhar = () => {
+      const v = vs.find(x => x.id === atual), ds = F.despVeic.filter(l => l.veiculoId === v.id).sort((a, b) => b.data.localeCompare(a.data)), x = infoVeiculo(v, F), h = hoje();
+      const ab = ds.filter(ehComb), cheios = [...ab].reverse().filter(l => l.km > 0 && l.litros > 0);
+      const kmL = l => { const i = cheios.indexOf(l); if (i <= 0 || !l.cheio) return null; let j = i - 1; while (j > 0 && !cheios[j].cheio) j--; const conj = cheios.slice(j + 1, i + 1), km = l.km - cheios[j].km, L = conj.reduce((s, c) => s + c.litros, 0); return km > 0 && L > 0 ? km / L : null; };
+      const soma = (f) => ds.filter(f).reduce((s, l) => s + l.valor, 0), ano = h.slice(0, 4), mes = h.slice(0, 7);
+      const m = manutDe(v, F);
+      j.corpo.innerHTML = (vs.length > 1 ? `<div class="fm-chips dt-chips" role="radiogroup">${vs.map(y => `<button type="button" role="radio" aria-checked="${y.id === atual}" data-dt-veic="${y.id}">${VICO[y.tipo] || "🚗"} ${esc(y.nome)}</button>`).join("")}</div>` : "")
+        + kpis([["Km atual", x.kmAtual ? kmF(x.kmAtual.km) : "—", x.kmAtual ? "em " + dm(x.kmAtual.data) : ""], ["Consumo médio", x.media ? x.media.toFixed(1).replace(".", ",") + " km/L" : "—"], ["Gasto no mês", brl(soma(l => l.data.startsWith(mes)))], ["Gasto no ano", brl(soma(l => l.data.startsWith(ano)))]])
+        + sec("Gastos no ano por tipo", `<ul class="dt-hbar">${[["⛽ Combustível", soma(l => l.data.startsWith(ano) && ehComb(l))], ["🔧 Manutenção", soma(l => l.data.startsWith(ano) && !ehComb(l) && /manuten|revis|óleo|oleo|filtro|pe[çc]a|mec[aâ]n|pneu|freio|correia/i.test(l.texto))], ["📄 Outros", soma(l => l.data.startsWith(ano) && !ehComb(l) && !/manuten|revis|óleo|oleo|filtro|pe[çc]a|mec[aâ]n|pneu|freio|correia/i.test(l.texto))]].map(([k, val], _, arr) => `<li><span>${k}</span><i style="--p:${val / Math.max(1, ...arr.map(a => a[1])) * 100}%"></i><b>${brl(val)}</b></li>`).join("")}</ul>`)
+        + sec("🔧 Plano de manutenção", `<p class="dt-p">${m.cont.atrasada ? `<b class="vc-ruim">${m.cont.atrasada} atrasada${m.cont.atrasada > 1 ? "s" : ""}</b> · ` : ""}${m.cont.breve ? `<b class="vc-atencao">${m.cont.breve} em breve</b> · ` : ""}${m.cont.emdia} em dia · ${m.cont.confirmar} para confirmar</p>`, `<button type="button" class="ini-link" data-dt-manut="${v.id}">abrir plano ›</button>`)
+        + sec("⛽ Abastecimentos", ab.length ? `<div class="dt-tab"><table><thead><tr><th>Data</th><th>Km</th><th>Litros</th><th>R$/L</th><th>Valor</th><th>km/L</th></tr></thead><tbody>${ab.slice(0, 15).map(l => { const c = kmL(l); return `<tr><td>${dm(l.data)}/${l.data.slice(2, 4)}</td><td>${l.km ? kmF(l.km) : "—"}</td><td>${l.litros ? l.litros.toFixed(1).replace(".", ",") + (l.cheio ? "" : "*") : "—"}</td><td>${l.litros ? brl(l.valor / l.litros) : "—"}</td><td>${brl(l.valor)}</td><td>${c ? c.toFixed(1).replace(".", ",") : "—"}</td></tr>`; }).join("")}</tbody></table></div><p class="ini-mut">* tanque não completado</p>` : vazio("Nenhum abastecimento lançado."))
+        + sec("🧾 Outras despesas", lista(ds.filter(l => !ehComb(l)).slice(0, 10).map(l => linhaL("🧾", esc(l.texto.split(" ").slice(0, 8).join(" ")), `${dm(l.data)}/${l.data.slice(2, 4)}${l.km ? " · " + kmF(l.km) + " km" : ""}`, `<b class="neg">${brl(l.valor)}</b>`))) || vazio("Nenhuma outra despesa."));
+    };
+    desenhar();
+    j.corpo.addEventListener("click", e => { const b = e.target.closest("[data-dt-veic]"); if (b) { atual = b.dataset.dtVeic; desenhar(); } });
+  },
+  "ini-filmes"() { import("./filmes.js").then(m => janela("🎬 Filmes e séries", m.detalhes(), "#ffb020")); },
+  "ini-saude"() { import("./saude.js").then(m => janela("⚖️ Saúde · histórico", m.detalhes(), "#00a888")); }
+};
+function agendaJanela(n, titulo) {
+  const h = hoje(), F = dados.financas, dias = [];
+  for (let i = 0; i < n; i++) { const d = somaDias(h, i), ev = eventosDoDia(d).filter(e => e.k !== "peso"); if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor })); if (ev.length) dias.push({ d, ev }); }
+  const todos = dias.flatMap(x => x.ev), soma = k => todos.filter(e => e.k === k).reduce((s, e) => s + (e.v || 0), 0);
+  janela(titulo, kpis([["A pagar", brl(soma("conta") + soma("atraso")), `${todos.filter(e => e.k === "conta" || e.k === "atraso").length} contas`, "neg"], ["A receber", brl(soma("receber")), "", "pos"], ["Eventos", todos.filter(e => e.k === "evento").length]])
+    + (dias.length ? dias.map(({ d, ev }) => { const wi = tempo?.daily?.time?.indexOf(d) ?? -1, w = wi >= 0 ? wmo(tempo.daily.weather_code[wi]) : null;
+      return sec(`${d === h ? "Hoje" : d === somaDias(h, 1) ? "Amanhã" : diaSem(d)} ${dm(d)}`, `<ul class="dt-ev">${ev.map(e => `<li><em class="ct-${e.k === "atraso" ? "conta" : e.k}"></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>`, w ? `<small class="ini-mut">${w.ic} ${Math.round(tempo.daily.temperature_2m_max[wi])}°</small>` : ""); }).join("") : vazio("Nenhuma conta ou evento nos próximos dias.")), "#a07cf0");
+}
+
+// Tocar no card (fora de botões e links) abre a janela; Enter no card focado também
+const INTERATIVO = "button,a,input,select,textarea,label,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item";
+document.addEventListener("click", e => {
+  const dtm = e.target.closest("[data-dt-manut]"); if (dtm) { abrirManut(dtm.dataset.dtManut); return; }
+  const dtf = e.target.closest("[data-dt-fech]"); if (dtf) { import("./lancar.js").then(m => m.abrirLancar({ destino: "sucoverde", tipo: "fechamento", data: dtf.dataset.dtFech })); return; }
+  const card = e.target.closest("#aba-inicio .ini-card"); if (!card || e.target.closest(INTERATIVO) || getSelection()?.toString()) return;
+  const vc = e.target.closest(".vc-item");
+  DETALHE[card.id]?.(vc ? vc.dataset.vid : undefined);
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.matches?.("#aba-inicio .ini-card")) return;
+  e.preventDefault(); DETALHE[e.target.id]?.();
+});
+function marcarCards() { document.querySelectorAll("#aba-inicio .ini-card").forEach(c => { if (DETALHE[c.id]) { c.tabIndex = 0; c.classList.add("ini-clic"); c.title = "Toque para ver mais"; } }); }
+marcarCards();
