@@ -333,14 +333,14 @@ html.lz-on{overflow:hidden}
 .lanc-mais{display:block;width:100%;background:transparent;border:0;border-top:1px solid var(--linha);color:var(--acento);font:inherit;font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}
 
 /* ---------- Aba Início ---------- */
-.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "din" "agenda" "hab" "cal" "casa" "saude"}
-@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "din agenda" "hab agenda" "casa agenda" "saude saude";align-items:start}}
+.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "din" "agenda" "hab" "cal" "veic" "casa" "saude"}
+@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "din agenda" "hab agenda" "casa agenda" "veic veic" "saude saude";align-items:start}}
 .ini-frase{grid-area:frase}.ini-tempo{grid-area:tempo}#ini-importante{grid-area:imp}.ini-cal{grid-area:cal}.ini-saude{grid-area:saude}
-#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}
+#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}#ini-veiculos{grid-area:veic}
 .ini-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px;min-width:0}
 .ini-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .ini-cab h3{margin:0;font-size:15px;font-weight:700}
-.ini-link{background:transparent;border:0;color:var(--acento);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:8px}
+.ini-link{background:transparent;border:0;color:var(--acento);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:8px;text-decoration:none}
 .ini-link:hover{background:var(--bg2)}
 .ini-mut{color:var(--mut);font-size:13.5px;margin:6px 0}
 .ini-ok{color:#5fd3b5;font-size:14px;margin:6px 0}
@@ -502,3 +502,18 @@ html.lz-on{overflow:hidden}
 .cs-ap button.on{border-color:#d2a72c;background:color-mix(in srgb,#d2a72c 14%,var(--bg2))}.cs-ap button.on span{filter:none;opacity:1}
 .cs-ap button.pend{opacity:.6}
 .cs-ap button:disabled{opacity:.4}
+
+/* veículos */
+.vc{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.vc-item{background:var(--bg2);border:1px solid var(--linha);border-top:3px solid var(--c);border-radius:14px;padding:10px 12px}
+.vc-item header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.vc-ic{font-size:24px}.vc-item header>div:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.vc-item header b{font-size:14.5px}.vc-item header small{font-size:11.5px;color:var(--mut)}
+.vc-km{display:flex;flex-direction:column;align-items:flex-end}.vc-km b{font-size:16px;font-variant-numeric:tabular-nums}.vc-km small{font-size:11px;color:var(--mut)}
+.vc dl{margin:0;display:flex;flex-direction:column;gap:7px}
+.vc dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;align-items:start;border-top:1px solid var(--linha);padding-top:7px}
+.vc dt{font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:flex-start}
+.vc dd{margin:0;display:flex;flex-direction:column;min-width:0}.vc dd b{font-size:13.5px;font-variant-numeric:tabular-nums}.vc dd small{font-size:11.5px;color:var(--mut)}
+.vc-ed{padding:0;font-size:11.5px}
+.vc a,.vc-bom{color:#5fd3b5}.vc-atencao{color:#e8b44a}.vc-ruim{color:#ff8a7a}
+@media (max-width:420px){.vc dl>div{grid-template-columns:120px minmax(0,1fr)}}

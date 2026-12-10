@@ -115,6 +115,8 @@ function itensImportantes() {
     const ontem = somaDias(h, -1), cx = new Set(S.caixa.map(c => c.dia));
     if (!cx.has(ontem)) itens.push({ cor: "#3fbf6a", ic: "🧾", t: "Suco Verde: fechamento de ontem não lançado", s: `Dia ${dm(ontem)} ainda sem caixa`, lancar: { destino: "sucoverde", tipo: "fechamento", data: ontem } });
   }
+  if (F?.veiculos) for (const v of F.veiculos) { const p = infoVeiculo(v, F).prox; if (!p || p.estimada) continue;
+    if ((p.faltaKm != null && p.faltaKm <= 500) || (p.faltaDias != null && p.faltaDias <= 15)) itens.push({ cor: "#d28e05", ic: "🔧", t: `Revisão do ${esc(v.nome)}`, s: [p.faltaKm != null ? (p.faltaKm <= 0 ? `passou ${kmF(-p.faltaKm)} km` : `faltam ${kmF(p.faltaKm)} km`) : "", p.faltaDias != null ? (p.faltaDias < 0 ? `venceu há ${-p.faltaDias} dias` : `em ${p.faltaDias} dias`) : ""].filter(Boolean).join(" · "), abrir: "financeiro" }); }
   if (saude?.dias != null && saude.dias >= 7) itens.push({ cor: "#00a888", ic: "⚖️", t: "Hora de se pesar", s: `Última pesagem há ${saude.dias} dias`, saude: true });
   return itens;
 }
@@ -186,7 +188,7 @@ document.addEventListener("click", e => {
 });
 addEventListener("jarvis:saude", e => { saude = e.detail; redesenhar(); });
 
-function redesenhar() { desenharImportante(); desenharCalendario(); desenharDinheiro(); desenharAgenda(); desenharHabitos(); desenharFrase(); }
+function redesenhar() { desenharImportante(); desenharCalendario(); desenharDinheiro(); desenharAgenda(); desenharHabitos(); desenharVeiculos(); desenharFrase(); }
 
 // ---------- Frase do Jarvis: o dia em uma linha ----------
 function desenharFrase() {
@@ -258,6 +260,68 @@ function desenharAgenda() {
     ${!F && !dadosT ? `<p class="ini-mut">Carregando…</p>` : `<ol class="ag">${dias.map((x, i) => `<li class="${x.ev.length ? "" : "ag-livre"}"><div class="ag-dia"><b>${nome(x.d, i)}</b><small>${x.w}</small></div>
       ${x.ev.length ? `<ul>${x.ev.map(e => `<li class="ag-${e.k}"><em></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>` : `<span class="ag-nada">livre</span>`}</li>`).join("")}</ol>`}`;
 }
+
+// ---------- Veículos ----------
+const VICO = { carro: "🚗", moto: "🏍️", utilitario: "🚐", caminhao: "🚚", outro: "🚙" };
+const kmF = n => Math.round(n).toLocaleString("pt-BR");
+const ehComb = l => l.litros > 0 || /combust|gasolina|etanol|[aá]lcool|diesel|gnv|abasteci|posto/i.test(l.texto);
+const ehRev = l => /revis/i.test(l.texto);
+function infoVeiculo(v, F) {
+  const ds = F.despVeic.filter(l => l.veiculoId === v.id).sort((a, b) => a.data.localeCompare(b.data) || a.km - b.km);
+  const comKm = ds.filter(l => l.km > 0), kmAtual = comKm.at(-1) || null;
+  const ab = ds.filter(ehComb), ult = ab.at(-1) || null;
+  // Consumo: entre tanques cheios (mesma regra do Meu Financeiro). Média = primeiro ao último cheio; último = entre os dois últimos cheios.
+  const comL = ds.filter(l => l.litros > 0 && l.km > 0), cheios = comL.map((l, i) => l.cheio ? i : -1).filter(i => i >= 0);
+  const trecho = (i0, i1) => { const conj = comL.slice(i0 + 1, i1 + 1), km = comL[i1].km - comL[i0].km, L = conj.reduce((a, l) => a + l.litros, 0); return km > 0 && L > 0 ? km / L : null; };
+  const media = cheios.length > 1 ? trecho(cheios[0], cheios.at(-1)) : null, ultimo = cheios.length > 1 ? trecho(cheios.at(-2), cheios.at(-1)) : null;
+  // Revisão: plano salvo no Jarvis; se não houver, parte da última despesa com "revisão" e usa 10.000 km ou 12 meses
+  const plano = F.revisao?.[v.id] || null, ultRev = [...ds].reverse().find(ehRev);
+  const base = plano?.data || plano?.km ? { data: plano.data, km: plano.km } : ultRev ? { data: ultRev.data, km: ultRev.km } : null;
+  const cadaKm = plano?.cadaKm ?? 10000, cadaMeses = plano?.cadaMeses ?? 12;
+  let prox = null;
+  if (base) {
+    const kmAlvo = base.km && cadaKm ? base.km + cadaKm : null;
+    let dataAlvo = null; if (base.data && cadaMeses) { const d = deIso(base.data); d.setMonth(d.getMonth() + cadaMeses); dataAlvo = iso(d); }
+    const faltaKm = kmAlvo && kmAtual ? kmAlvo - kmAtual.km : null, faltaDias = dataAlvo ? Math.round((deIso(dataAlvo) - deIso(hoje())) / 864e5) : null;
+    prox = { kmAlvo, dataAlvo, faltaKm, faltaDias, estimada: !plano, origem: plano ? "plano" : "despesa" };
+  }
+  return { v, kmAtual, ult, media, ultimo, prox, ultRev };
+}
+function desenharVeiculos() {
+  const c = $("#ini-veiculos"); if (!c) return;
+  const F = dados.financas, cab = `<div class="ini-cab"><h3>Veículos</h3><a class="ini-link" href="#/p/financeiro">abrir ›</a></div>`;
+  if (!F) { c.innerHTML = cab + `<p class="ini-mut">${dadosT ? "Entre no Meu Financeiro neste aparelho para ver seus veículos." : "Carregando…"}</p>`; return; }
+  if (!F.veiculos?.length) { c.innerHTML = cab + `<p class="ini-mut">Nenhum veículo cadastrado no Meu Financeiro ainda.</p>`; return; }
+  const fx = n => n.toFixed(1).replace(".", ",");
+  c.innerHTML = cab + `<div class="vc">${F.veiculos.sort((a, b) => a.nome.localeCompare(b.nome)).map(v => {
+    const x = infoVeiculo(v, F), u = x.ult, p = x.prox;
+    const preco = u && u.litros > 0 ? ` · ${brl(u.valor / u.litros)}/L` : "";
+    let rev = `<span class="ini-mut">sem revisão registrada</span>`, cor = "";
+    if (p) {
+      const partes = [];
+      if (p.faltaKm != null) partes.push(p.faltaKm <= 0 ? `passou ${kmF(-p.faltaKm)} km` : `faltam ${kmF(p.faltaKm)} km`);
+      if (p.faltaDias != null) partes.push(p.faltaDias < 0 ? `venceu há ${-p.faltaDias} dias` : p.faltaDias <= 60 ? `em ${p.faltaDias} dias` : `em ${dm(p.dataAlvo)}/${p.dataAlvo.slice(2, 4)}`);
+      const vencida = (p.faltaKm != null && p.faltaKm <= 0) || (p.faltaDias != null && p.faltaDias < 0), perto = (p.faltaKm != null && p.faltaKm <= 1000) || (p.faltaDias != null && p.faltaDias <= 30);
+      cor = vencida ? "ruim" : perto ? "atencao" : "bom";
+      rev = `<b class="vc-${cor}">${p.kmAlvo ? kmF(p.kmAlvo) + " km" : ""}${p.kmAlvo && p.dataAlvo ? " ou " : ""}${p.dataAlvo ? dm(p.dataAlvo) + "/" + p.dataAlvo.slice(2, 4) : ""}</b><small>${partes.join(" · ")}${p.estimada ? " · estimada" : ""}</small>`;
+    }
+    return `<article class="vc-item" style="--c:${esc(v.cor || "#6d8cff")}">
+      <header><span class="vc-ic">${VICO[v.tipo] || "🚗"}</span><div><b>${esc(v.nome)}</b><small>${esc(v.placa || "")}</small></div>
+        <div class="vc-km"><b>${x.kmAtual ? kmF(x.kmAtual.km) + " km" : "—"}</b><small>${x.kmAtual ? "em " + dm(x.kmAtual.data) : "sem km lançado"}</small></div></header>
+      <dl>
+        <div><dt>⛽ Último abastecimento</dt><dd>${u ? `<b>${dm(u.data)} · ${brl(u.valor)}</b><small>${u.litros ? fx(u.litros) + " L" + preco : "sem litros"}${u.km ? " · " + kmF(u.km) + " km" : ""}</small>` : `<span class="ini-mut">nenhum ainda</span>`}</dd></div>
+        <div><dt>📈 Consumo</dt><dd>${x.media ? `<b>${fx(x.media)} km/L</b><small>${x.ultimo && Math.abs(x.ultimo - x.media) > 0.05 ? `último tanque ${fx(x.ultimo)} km/L` : "média"}</small>` : `<small>precisa de 2 tanques cheios com km e litros</small>`}</dd></div>
+        <div><dt>🔧 Próxima revisão <button type="button" class="ini-link vc-ed" data-rev="${v.id}">ajustar</button></dt><dd>${rev}</dd></div>
+      </dl></article>`;
+  }).join("")}</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#ini-veiculos [data-rev]"); if (!b) return;
+  const F = dados.financas, v = F.veiculos.find(x => x.id === b.dataset.rev), x = infoVeiculo(v, F), pl = F.revisao?.[v.id] || {};
+  import("./saude.js").then(m => m.planoRevisao(v, {
+    data: pl.data || x.ultRev?.data || "", km: pl.km || x.ultRev?.km || "", cadaKm: pl.cadaKm ?? 10000, cadaMeses: pl.cadaMeses ?? 12, kmAtual: x.kmAtual?.km
+  }, () => { dadosT = 0; carregarDados(true); }));
+});
 
 // ---------- Hábitos do dia ----------
 const META_AGUA = 8;

@@ -508,4 +508,25 @@ document.addEventListener("click", async e => {
 let largura = 0;
 addEventListener("resize", () => { const a = $("#sd-graf"); if (a && Math.abs(a.clientWidth - largura) > 30) { largura = a.clientWidth; grafico(); } });
 export function mostrar() { ponte(); desenhar(); }
+// Plano de revisão de um veículo (usado pelo card Veículos da aba Início)
+export function planoRevisao(v, d, depois) {
+  ponte();
+  modal(`Revisão · ${v.nome}`, `<div class="lz-grade">
+      <p class="lz-dica lz-largo">Informe a última revisão feita e de quanto em quanto tempo o manual pede. Vale o que chegar primeiro: km ou meses.</p>
+      ${campo("Última revisão (data)", `<input name="data" type="date" value="${esc(d.data)}" max="${hoje()}">`)}
+      ${campo("Km na última revisão", `<input name="km" inputmode="numeric" placeholder="${d.kmAtual ? "hoje: " + Math.round(d.kmAtual) : "Ex.: 40000"}" value="${esc(d.km || "")}">`)}
+      ${campo("Revisar a cada (km)", `<input name="cadaKm" inputmode="numeric" value="${esc(d.cadaKm)}">`)}
+      ${campo("ou a cada (meses)", `<input name="cadaMeses" inputmode="numeric" value="${esc(d.cadaMeses)}">`)}</div>`,
+    async (form, msg) => {
+      const n = k => { const x = lerNum(String(form[k].value).replace(/\./g, "")); return x == null ? 0 : x; };
+      const o = { id: v.id, data: form.data.value, km: n("km"), cadaKm: n("cadaKm"), cadaMeses: n("cadaMeses") };
+      if ([o.km, o.cadaKm, o.cadaMeses].some(x => isNaN(x) || x < 0)) { msg("Use só números.", true); return false; }
+      if (!o.data && !o.km) { msg("Informe a data ou o km da última revisão.", true); return false; }
+      if (!o.cadaKm && !o.cadaMeses) { msg("Informe de quanto em quanto tempo revisar.", true); return false; }
+      msg("Salvando…");
+      const r = await pedir("revisao", o);
+      if (r.estado !== "salvo") { msg("Não salvou: " + r.erro, true); return false; }
+      depois?.();
+    });
+}
 export function salvarHabito(d) { ponte(); return pedir("habito", d); }

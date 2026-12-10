@@ -44,10 +44,18 @@ async function ler(F, db, uid) {
   const faixa = nome => F.query(col(nome), F.where("dia", ">=", desde));
   if (p === "financas") {
     const u = n => col("users", uid, n);
-    const [lancamentos, categorias, projetos, movProjeto] = await Promise.all([
-      todos(F.query(u("lancamentos"), F.where("data", ">=", desde))), todos(u("categorias")), todos(u("projetos")), todos(u("movProjeto"))
+    const [lancamentos, categorias, projetos, movProjeto, veiculos, despVeic, revisao] = await Promise.all([
+      todos(F.query(u("lancamentos"), F.where("data", ">=", desde))), todos(u("categorias")), todos(u("projetos")), todos(u("movProjeto")),
+      todos(u("veiculos")).catch(() => []),
+      todos(F.query(u("lancamentos"), F.where("veiculoId", ">", ""))).catch(() => []),
+      F.getDoc(F.doc(db, "users", uid, "config", "jarvisRevisoes")).then(s => (s.exists() && s.data()) || {}).catch(() => ({}))
     ]);
+    const nomeCat = Object.fromEntries(categorias.map(c => [c.id, c.nome]));
     return {
+      veiculos: veiculos.map(v => ({ id: v.id, nome: v.nome, tipo: v.tipo || "carro", placa: v.placa || "", cor: v.cor || "", tanque: +v.tanque || 0 })),
+      despVeic: despVeic.filter(l => l.tipo === "despesa").map(l => ({ veiculoId: l.veiculoId, data: l.data, valor: +l.valor || 0, km: +l.km || 0, litros: +l.litros || 0, cheio: l.cheio !== false,
+        texto: [l.descricao, l.subgrupo, nomeCat[l.categoriaId]].filter(Boolean).join(" ") })),
+      revisao,
       lancamentos: lancamentos.map(x => ({ tipo: x.tipo, valor: +x.valor || 0, data: x.data, categoriaId: x.categoriaId || "", descricao: x.descricao || "", efetivada: !!x.efetivada, cartao: !!x.cartaoId })),
       categorias: categorias.map(x => ({ id: x.id, nome: x.nome, icone: x.icone || "" })),
       projetos: projetos.map(x => ({ id: x.id, nome: x.nome, valor: +x.valor || 0, data: x.data || "", status: x.status || "" })),
@@ -225,6 +233,10 @@ function modoSaude(F, db, u) {
         if (d.treino != null) o.treino = !!d.treino;
         if (d.sono != null) o.sono = Math.max(0, Math.min(16, Math.round((Number(d.sono) || 0) * 2) / 2));
         await F.setDoc(F.doc(hab, d.data), o, { merge: true });
+      } else if (acao === "revisao") { // plano de revisão de um veículo (fica no Meu Financeiro, config/jarvisRevisoes)
+        const id = txt(d.id, 60); if (!id) throw new Error("veículo inválido");
+        const o = { km: Math.max(0, Math.round(Number(d.km) || 0)), data: diaOk(d.data) ? d.data : "", cadaKm: Math.max(0, Math.round(Number(d.cadaKm) || 0)), cadaMeses: Math.max(0, Math.round(Number(d.cadaMeses) || 0)) };
+        await F.setDoc(F.doc(db, "users", u.uid, "config", "jarvisRevisoes"), { [id]: o }, { merge: true });
       } else if (acao === "apagar") {
         await F.deleteDoc(F.doc(col, txt(d.id, 60)));
       } else throw new Error("ação inválida");
