@@ -442,8 +442,8 @@ function janela(titulo, html, cor = "#00a888") {
   f.innerHTML = `<div class="lz lz-largo-m dt" role="dialog" aria-modal="true" aria-label="${esc(titulo)}" style="--c:${cor}">
     <header class="lz-cab"><b>${titulo}</b><button type="button" class="lz-x" aria-label="Fechar">×</button></header><div class="dt-corpo">${html}</div></div>`;
   document.body.append(f); document.documentElement.classList.add("lz-on");
-  const fechar = () => { f.remove(); if (!document.querySelector(".lz-fundo")) document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
-  const tecla = e => { if (e.key === "Escape" && f === [...document.querySelectorAll(".lz-fundo")].at(-1)) fechar(); };
+  const fechar = () => { f.remove(); if (!document.querySelector(".lz-fundo:not([hidden])")) document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
+  const tecla = e => { if (e.key === "Escape" && f === [...document.querySelectorAll(".lz-fundo:not([hidden])")].at(-1)) fechar(); };
   addEventListener("keydown", tecla);
   f.addEventListener("click", e => { if (e.target === f || e.target.closest(".lz-x")) fechar(); if (e.target.closest("a[href^='#']")) fechar(); });
   setTimeout(() => f.querySelector(".lz-x")?.focus(), 30);

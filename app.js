@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.13.0";
+const VERSAO = "1.13.1";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -116,6 +116,10 @@ new MutationObserver(ms => {
   if (semAnim() || !document.body.classList.contains("j-anim")) return;
   for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) n.querySelectorAll?.(".din-v b, .kpi b, .kpi strong, .rel b, .lanc-card b").forEach(contar);
 }).observe(document.getElementById("inicio"), { childList: true, subtree: true });
+
+// Trava a rolagem do fundo só enquanto houver uma janela aberta (corrige rolagem presa ao fechar janelas empilhadas)
+new MutationObserver(() => document.documentElement.classList.toggle("lz-on", !!document.querySelector(".lz-fundo:not([hidden])")))
+  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
 function aba(nome) {
   animarEntrada();
