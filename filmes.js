@@ -104,6 +104,24 @@ async function buscar(tipo, termo) {
   return (d.results || []).map(r => ({ titulo: r.trackName, ano: r.releaseDate ? +r.releaseDate.slice(0, 4) : null, poster: (r.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/300x450bb."), extra: r.primaryGenreName || "" }));
 }
 
+// Imagem escolhida do aparelho: reduz para 300×450 (JPEG) e guarda junto do registro, sem precisar de servidor de arquivos
+function reduzirImagem(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const W = 300, H = 450, c = document.createElement("canvas"); c.width = W; c.height = H;
+      const g = c.getContext("2d"), r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+      g.fillStyle = "#111"; g.fillRect(0, 0, W, H); g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      let q = 0.82, d = c.toDataURL("image/jpeg", q);
+      while (d.length > 180000 && q > 0.4) { q -= 0.1; d = c.toDataURL("image/jpeg", q); }
+      res(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("imagem")); };
+    img.src = url;
+  });
+}
+
 // ---------- Pop-up de adicionar / editar ----------
 function abrir(x = null) {
   ponte();
@@ -119,7 +137,16 @@ function abrir(x = null) {
         <button type="button" role="radio" data-t="filme" aria-checked="${tipo === "filme"}">🎬 Filme</button>
         <button type="button" role="radio" data-t="serie" aria-checked="${tipo === "serie"}">📺 Série</button></div>
       <div class="fm-topo">
-        <div class="fm-pcapa">${poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"}</div>
+        <div class="fm-pcol">
+          <button type="button" class="fm-pcapa" data-capa="arquivo" title="Escolher imagem da galeria ou dos arquivos">${poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"}</button>
+          <div class="fm-capa-ops">
+            <button type="button" data-capa="arquivo">📷 Foto / arquivo</button>
+            <button type="button" data-capa="link">🔗 Colar link</button>
+            <button type="button" data-capa="google">🔍 Google</button>
+            <button type="button" data-capa="tirar"${poster ? "" : " hidden"}>✕ Tirar capa</button>
+          </div>
+          <input type="file" accept="image/*" hidden data-capa-arq>
+        </div>
         <div class="fm-tcampos">
           <label class="lz-campo"><span>Título</span><input name="titulo" autocomplete="off" placeholder="Digite para buscar a capa" value="${esc(x.titulo || "")}"></label>
           <div class="fm-res" role="listbox" aria-label="Resultados da busca" hidden></div>
@@ -141,12 +168,21 @@ function abrir(x = null) {
       <div class="lz-acoes">${novo ? "" : `<button type="button" class="lz-sec fm-apagar" data-apagar>Apagar</button>`}<button type="button" class="lz-sec" data-fechar>Cancelar</button><button type="submit" class="lz-pri">Salvar</button></div>
     </form></div>`;
   document.body.append(f); document.documentElement.classList.add("lz-on");
-  const form = f.querySelector("form"), msg = (t, ruim) => { const m = form.querySelector(".lz-msg"); m.textContent = t; m.classList.toggle("erro", !!ruim); };
+  const form = f.querySelector("form");
   const fechar = () => { f.remove(); document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
   const tecla = e => { if (e.key === "Escape") fechar(); };
   addEventListener("keydown", tecla);
   const res = f.querySelector(".fm-res"), capa = f.querySelector(".fm-pcapa");
-  const mostrarCapa = () => { capa.innerHTML = poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"; };
+  const msg = (t, ruim) => { const m = form.querySelector(".lz-msg"); m.textContent = t; m.classList.toggle("erro", !!ruim); };
+  const mostrarCapa = () => { capa.innerHTML = poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"; f.querySelector('[data-capa="tirar"]').hidden = !poster; };
+  let capaManual = false; // capa escolhida pelo Gabriel: não some ao editar o título
+  const arq = f.querySelector("[data-capa-arq]");
+  arq.addEventListener("change", async () => {
+    const file = arq.files[0]; arq.value = ""; if (!file) return;
+    msg("Preparando a imagem…");
+    try { poster = await reduzirImagem(file); capaManual = true; mostrarCapa(); msg(""); }
+    catch { msg("Não consegui ler essa imagem. Tente outra (JPG ou PNG).", true); }
+  });
   const nota = () => form.nota.value / 2;
   const pintarNota = () => {
     f.querySelector(".fm-nin .fm-est span").style.width = nota() * 20 + "%";
@@ -173,10 +209,27 @@ function abrir(x = null) {
         : `<p class="ini-mut">Nada encontrado. Pode salvar só com o título.</p>`;
     } catch { res.innerHTML = `<p class="ini-mut">Busca de capa indisponível agora. Pode salvar só com o título.</p>`; }
   };
-  form.titulo.addEventListener("input", () => { clearTimeout(tBusca); poster = ""; ano = null; mostrarCapa(); tBusca = setTimeout(procurar, 400); });
+  form.titulo.addEventListener("input", () => { clearTimeout(tBusca); if (!capaManual) { poster = ""; ano = null; mostrarCapa(); } tBusca = setTimeout(procurar, 400); });
 
   f.addEventListener("click", async e => {
     if (e.target === f || e.target.closest(".lz-x,[data-fechar]")) return fechar();
+    const cp = e.target.closest("[data-capa]");
+    if (cp) {
+      const k = cp.dataset.capa;
+      if (k === "arquivo") arq.click();
+      if (k === "tirar") { poster = ""; capaManual = false; mostrarCapa(); }
+      if (k === "google") window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent((form.titulo.value.trim() || "filme") + (tipo === "serie" ? " série" : " filme") + " poster"), "_blank", "noopener");
+      if (k === "link") {
+        const u = (prompt("Cole o endereço da imagem (no Google Imagens: toque e segure na imagem › Copiar endereço da imagem):") || "").trim();
+        if (!u) return;
+        if (!/^https:\/\/[^\s"'<>]+$/.test(u)) return msg("O link precisa começar com https://", true);
+        const img = new Image(); img.referrerPolicy = "no-referrer";
+        img.onload = () => { poster = u.slice(0, 400); capaManual = true; mostrarCapa(); msg(""); };
+        img.onerror = () => msg("Esse link não abriu uma imagem. Copie o endereço da imagem, não da página.", true);
+        img.src = u; msg("Conferindo a imagem…");
+      }
+      return;
+    }
     const t = e.target.closest("[data-t]");
     if (t) {
       tipo = t.dataset.t;
@@ -187,7 +240,7 @@ function abrir(x = null) {
     const o = e.target.closest(".fm-res [data-i]");
     if (o) {
       const r = achados[+o.dataset.i];
-      form.titulo.value = r.titulo; poster = r.poster; ano = r.ano; ultimaBusca = r.titulo;
+      form.titulo.value = r.titulo; poster = r.poster; ano = r.ano; ultimaBusca = r.titulo; capaManual = true;
       res.hidden = true; mostrarCapa(); form.data.focus(); return;
     }
     if (e.target.closest("[data-apagar]")) {

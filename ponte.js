@@ -269,7 +269,8 @@ function modoFilmes(F, db, u) {
         const titulo = txt(d.titulo, 150); if (!titulo) throw new Error("título vazio");
         if (!diaOk(d.data)) throw new Error("data inválida");
         const nota = Math.round(Number(d.nota) * 2) / 2;
-        const poster = /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(d.poster || "") ? String(d.poster).slice(0, 400) : "";
+        const poster = /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(d.poster || "") ? String(d.poster).slice(0, 400)
+          : /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.poster || "") && d.poster.length <= 250000 ? d.poster : "";
         const o = { titulo, tipo: d.tipo === "serie" ? "serie" : "filme", data: d.data, nota: nota >= 0.5 && nota <= 5 ? nota : 0,
           curtiu: !!d.curtiu, revisto: !!d.revisto, ano: Number(d.ano) > 1880 && Number(d.ano) < 2100 ? Math.round(d.ano) : null,
           temporada: d.tipo === "serie" && Number(d.temporada) > 0 ? Math.min(99, Math.round(d.temporada)) : null,
