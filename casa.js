@@ -1,5 +1,6 @@
 // Aba Casa: energia ao vivo e histórico vindos da ponte do Home Assistant (gravados no Meu Financeiro).
 import { colunas } from "./graficos.js";
+import { calcularCiclo } from "./ciclo.js";
 
 const COR = { solar: "#d28e05", casa: "#338ced", rede: "#9887ef", injeta: "#00a888", cinza: "#6b7799" };
 const $ = s => document.querySelector(s);
@@ -15,7 +16,7 @@ let quadro = null, dados = null, montado = false, tRel = null;
 
 function ligar() {
   if (quadro) return;
-  const d = new Date(); d.setDate(d.getDate() - 29);
+  const d = new Date(); d.setDate(d.getDate() - 45); // cobre o ciclo inteiro da fatura (até ~33 dias)
   quadro = document.createElement("iframe");
   quadro.hidden = true; quadro.src = `ponte.html?p=casa&desde=${iso(d)}`;
   document.body.append(quadro);
@@ -72,6 +73,7 @@ function desenhar() {
     <header class="rel-cab"><div><h3>📈 Últimas 24 horas</h3><p>Energia produzida e consumida por hora</p></div></header>
     <div class="g g-horas"></div>
   </article>
+${cicloHtml()}
   <article class="rel" style="--c:${COR.injeta}">
     <header class="rel-cab"><div><h3>📅 Este mês</h3><p>Soma dos dias de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</p></div></header>
     <div class="kpis">
@@ -89,6 +91,32 @@ function desenhar() {
   else c.querySelector(".g-horas").innerHTML = `<p class="g-vazio">Sem histórico por hora ainda.</p>`;
   if (dias.length) colunas(c.querySelector(".g-dias"), { ...opc, grupos: dias.map(d => ({ rot: d.id.slice(8), dica: d.id.slice(8) + "/" + d.id.slice(5, 7), valores: [+d.solar || 0, +d.casa || 0] })), rotulosCada: 5, destacarUltimo: true });
   else c.querySelector(".g-dias").innerHTML = `<p class="g-vazio">Sem histórico por dia ainda.</p>`;
+}
+
+// Ciclo da fatura da Equatorial (leitura de manhã, entre 7h e 9h). Mesmo cálculo da tela Energia do Meu Financeiro (ciclo.js).
+const dBR = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "—";
+const kwhI = v => v == null ? "—" : Math.round(v).toLocaleString("pt-BR") + " kWh";
+const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function cicloHtml() {
+  const c = calcularCiclo(dados.faturas || [], dados.dias || []);
+  if (!c) return `<article class="rel" style="--c:#4a9be0"><header class="rel-cab"><div><h3>🧾 Fatura da Equatorial</h3><p>Lance a última fatura no Meu Financeiro › Energia para acompanhar o ciclo aqui.</p></div><button class="rel-abrir" data-abrir="financeiro">Lançar ›</button></header></article>`;
+  const pct = c.diasTot ? Math.min(100, c.passou / c.diasTot * 100) : 0, p = c.proj, a = c.ant;
+  const setaDia = (x, y, bomSubir) => x == null || !y ? "" : (() => { const d = (x - y) / y * 100; if (Math.abs(d) < 3) return '<small class="cic-eq">≈ igual ao ciclo anterior</small>'; const bom = bomSubir ? d > 0 : d < 0; return `<small class="${bom ? "cic-bom" : "cic-ruim"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(0)}% por dia vs. ciclo anterior</small>`; })();
+  return `<article class="rel cic" style="--c:#4a9be0">
+    <header class="rel-cab"><div><h3>🧾 Ciclo da fatura · Equatorial</h3><p>Leitura em ${dBR(c.ini)} → próxima ${c.previsto ? "por volta de" : "em"} <b>${dBR(c.fim)}</b>/${c.fim.slice(2, 4)} (o leiturista passa entre 7h e 9h)</p></div></header>
+    <div class="cic-barra" role="img" aria-label="Dia ${c.passou} de ${c.diasTot}"><i style="width:${pct}%"></i></div>
+    <p class="cic-dias"><b>Dia ${Math.min(c.passou + 1, c.diasTot)} de ${c.diasTot}</b> · ${c.faltam ? `faltam ${c.faltam} dia${c.faltam > 1 ? "s" : ""} para a leitura` : "a leitura é hoje"}</p>
+    ${c.semDados ? `<p class="g-vazio">A ponte ainda não mandou dias deste ciclo.</p>` : `<div class="kpis">
+      <div class="kpi"><span>🔌 Comprado da rede até agora</span><b>${kwhI(c.med.compra)}</b>${setaDia(c.cmp.compraDia, c.cmp.compraDiaAnt, false)}</div>
+      <div class="kpi"><span>↗️ Mandado pra rede até agora</span><b>${kwhI(c.med.inj)}</b>${setaDia(c.cmp.injDia, c.cmp.injDiaAnt, true)}</div>
+      <div class="kpi"><span>📊 Previsão p/ a fatura (rede)</span><b>${p ? kwhI(p.compra) : "—"}</b><small>${p ? `injetado previsto ${kwhI(p.inj)}` : "precisa de 2 dias completos"}</small></div>
+      <div class="kpi"><span>${!p ? "🔋 Saldo previsto" : p.saldo >= 0 ? "🔋 Sobra de créditos prevista" : "⚠️ Falta prevista"}</span><b class="${p ? (p.saldo >= 0 ? "pos" : "neg") : ""}">${p ? (p.saldo >= 0 ? "+" : "−") + kwhI(Math.abs(p.saldo)) : "—"}</b><small>injetado − consumido da rede</small></div>
+    </div>`}
+    <h4>Última fatura (${dBR(a.de)} a ${dBR(a.ate)}${a.dias ? `, ${a.dias} dias` : ""})</h4>
+    <div class="kpis cic-ant"><div class="kpi"><span>Consumido</span><b>${kwhI(a.consumido)}</b></div><div class="kpi"><span>Injetado</span><b>${kwhI(a.injetado)}</b></div>
+      <div class="kpi"><span>Valor</span><b>${a.valor ? brl(a.valor) : "—"}</b></div>${a.credito != null ? `<div class="kpi"><span>Saldo de créditos</span><b>${kwhI(a.credito)}</b></div>` : ""}</div>
+    <p class="rel-nota">Valores da ponte do Home Assistant, dia a dia. A fatura da Equatorial pode diferir um pouco por causa do horário exato da leitura.</p>
+  </article>`;
 }
 
 // Endereço do Home Assistant (fica salvo só neste aparelho)

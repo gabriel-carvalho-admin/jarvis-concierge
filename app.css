@@ -695,3 +695,12 @@ html.sem-anim *,html.sem-anim *::before,html.sem-anim *::after{animation:none!im
 .fm-capa-ops button:hover{border-color:#ffb020}
 .fm-capa-ops button[hidden]{display:none}
 .fm-pcapa:hover{border-color:#ffb020}
+
+/* Ciclo da fatura (aba Casa) */
+.cic-barra{height:10px;border-radius:5px;background:var(--linha);overflow:hidden;margin:4px 0 6px}
+.cic-barra i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4a9be0,#00a888)}
+.cic-dias{margin:0 0 10px;font-size:13.5px;color:var(--mut)}.cic-dias b{color:var(--txt)}
+.cic .kpi small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}
+.cic .kpi small.cic-bom{color:#5fd3b5}.cic .kpi small.cic-ruim{color:#ff8a7a}
+.cic .kpi b.pos{color:#5fd3b5}.cic .kpi b.neg{color:#ff8a7a}
+.cic h4{margin:14px 0 6px}

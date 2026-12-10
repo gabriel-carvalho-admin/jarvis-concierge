@@ -34,6 +34,9 @@ function ouvirCasa(F, db, uid) {
       .then(() => enviar({ estado: "comando-ok", id }), err => enviar({ estado: "comando-erro", id, erro: err.code || err.message }));
   });
   if (leve) return;
+  // Faturas da Equatorial lançadas no Meu Financeiro › Energia (sem o anexo, que pode ser grande)
+  dados.faturas = [];
+  F.onSnapshot(u("energia"), s => { dados.faturas = s.docs.map(d => { const x = { id: d.id, ...d.data() }; delete x.anexo; return x; }); mandar(); }, () => {});
   F.onSnapshot(F.query(u("energiaHist"), F.orderBy("t", "desc"), F.limit(48)), s => { dados.horas = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
   F.onSnapshot(F.query(u("energiaDia"), F.where(F.documentId(), ">=", desde)), s => { dados.dias = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
 }
