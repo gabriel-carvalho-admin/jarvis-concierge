@@ -1,0 +1,221 @@
+// Filmes e séries que o Gabriel já assistiu, com nota em estrelas (meia estrela vale), curtida e resenha. Estilo diário do Letterboxd.
+// Os dados ficam na conta do Meu Financeiro (users/{uid}/filmes), lidos e gravados pela ponte.
+// A busca de capas não precisa de chave: filmes pela busca do iTunes (Apple) e séries pelo TVmaze.
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hoje = () => iso(new Date());
+const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const dataCurta = s => `${+s.slice(8, 10)} ${MES[+s.slice(5, 7) - 1]}${s.slice(0, 4) === hoje().slice(0, 4) ? "" : " " + s.slice(2, 4)}`;
+const n1 = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// ---------- Ponte ----------
+let pt = null, estado = "carregando", erro = "", itens = [], reqN = 0, filtro = "todos";
+const espera = {};
+function ponte() {
+  if (pt) return;
+  pt = document.createElement("iframe"); pt.hidden = true; pt.title = "ponte"; pt.src = "ponte.html?p=financas&modo=filmes";
+  document.body.append(pt);
+}
+addEventListener("message", e => {
+  if (e.origin !== location.origin || e.data?.jarvisPonte !== "filmes-financas") return;
+  const m = e.data;
+  if (m.estado === "salvo" || m.estado === "falhou") { espera[m.req]?.(m); delete espera[m.req]; return; }
+  estado = m.estado; erro = m.erro || "";
+  if (m.itens) itens = m.itens.sort((a, b) => (b.data + b.ts).localeCompare(a.data + a.ts));
+  desenhar();
+});
+function pedir(acao, d) {
+  const req = ++reqN;
+  return new Promise(res => {
+    const t = setTimeout(() => { delete espera[req]; res({ estado: "falhou", erro: "sem resposta (internet?)" }); }, 20000);
+    espera[req] = m => { clearTimeout(t); res(m); };
+    pt.contentWindow.postMessage({ jarvisFilme: { req, acao, d } }, location.origin);
+  });
+}
+
+// ---------- Estrelas ----------
+// Desenho: 5 estrelas cinza com as douradas por cima, cortadas na largura da nota (3,5 → 70%).
+const estrelas = (nota, cls = "") => `<span class="fm-est ${cls}" role="img" aria-label="${nota ? n1(nota).replace(",0", "") + " de 5 estrelas" : "sem nota"}"><span style="width:${(nota || 0) * 20}%"></span></span>`;
+const ESTR_TXT = n => n ? "★".repeat(Math.floor(n)) + (n % 1 ? "½" : "") : "";
+
+// ---------- Card no Início ----------
+function desenhar() {
+  const c = $("#ini-filmes"); if (!c) return;
+  const cab = `<div class="ini-cab"><h3>Filmes e séries</h3><button type="button" class="ini-link fm-add" data-fm-novo>+ Assisti</button></div>`;
+  if (estado === "carregando") { c.innerHTML = cab + `<p class="ini-mut">Carregando…</p>`; return; }
+  if (estado !== "ok") { c.innerHTML = cab + `<p class="ini-mut">${estado === "sem-login" ? "Seu diário de filmes fica na conta do Meu Financeiro. Entre nele neste aparelho." : "Não deu para carregar agora (" + esc(erro) + ")."}</p>`; return; }
+  if (!itens.length) {
+    c.innerHTML = cab + `<div class="fm-vazio"><span aria-hidden="true">🎬</span><p>Registre o que você assistiu, dê de meia a 5 estrelas e escreva o que achou.</p><button type="button" class="lz-pri" style="--c:#ff8000" data-fm-novo>Adicionar o primeiro</button></div>`;
+    return;
+  }
+  const ano = hoje().slice(0, 4), doAno = itens.filter(x => x.data.startsWith(ano));
+  const comNota = itens.filter(x => x.nota > 0), media = comNota.length ? comNota.reduce((s, x) => s + x.nota, 0) / comNota.length : 0;
+  const mes = hoje().slice(0, 7), doMes = itens.filter(x => x.data.startsWith(mes)).length;
+  // Distribuição das notas (0,5 a 5), como o histograma do perfil do Letterboxd
+  const dist = Array.from({ length: 10 }, (_, i) => comNota.filter(x => x.nota === (i + 1) / 2).length), maxD = Math.max(1, ...dist);
+  const lista = itens.filter(x => filtro === "todos" || x.tipo === filtro);
+  const chip = (k, t, n) => `<button type="button" role="radio" aria-checked="${filtro === k}" data-fm-filtro="${k}">${t} <small>${n}</small></button>`;
+  c.innerHTML = cab + `
+    <div class="fm-kpis">
+      <div><b>${doAno.length}</b><small>em ${ano}</small></div>
+      <div><b>${doMes}</b><small>este mês</small></div>
+      <div><b>${media ? n1(media) : "—"}<i aria-hidden="true">★</i></b><small>nota média</small></div>
+      <div class="fm-dist" aria-label="Distribuição das notas" title="Quantas vezes você deu cada nota">${dist.map((n, i) => `<span style="height:${Math.max(6, n / maxD * 100)}%" title="${ESTR_TXT((i + 1) / 2)}: ${n}"${n ? "" : ' class="z"'}></span>`).join("")}<small>½</small><small>★★★★★</small></div>
+    </div>
+    <div class="fm-chips" role="radiogroup" aria-label="Mostrar">${chip("todos", "Tudo", itens.length)}${chip("filme", "🎬 Filmes", itens.filter(x => x.tipo === "filme").length)}${chip("serie", "📺 Séries", itens.filter(x => x.tipo === "serie").length)}</div>
+    <div class="fm-fila">${lista.slice(0, 40).map(x => `
+      <button type="button" class="fm-item" data-fm-id="${esc(x.id)}" title="${esc(x.titulo)}${x.resenha ? " · " + esc(x.resenha.slice(0, 120)) : ""}">
+        <span class="fm-capa">${x.poster ? `<img src="${esc(x.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="fm-sem">${x.tipo === "serie" ? "📺" : "🎬"}<small>${esc(x.titulo)}</small></span>`}
+          ${x.curtiu ? `<i class="fm-cor" aria-label="curtiu">♥</i>` : ""}${x.revisto ? `<i class="fm-rev" aria-label="revisto">↻</i>` : ""}${x.resenha ? `<i class="fm-txt" aria-label="tem resenha">≡</i>` : ""}</span>
+        <b>${esc(x.titulo)}${x.temporada ? ` <small>T${x.temporada}</small>` : ""}</b>
+        ${estrelas(x.nota)}
+        <small>${dataCurta(x.data)}</small>
+      </button>`).join("")}</div>`;
+}
+
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-fm-novo]")) return abrir();
+  const f = e.target.closest("[data-fm-filtro]"); if (f) { filtro = f.dataset.fmFiltro; return desenhar(); }
+  const it = e.target.closest("[data-fm-id]"); if (it) abrir(itens.find(x => x.id === it.dataset.fmId));
+});
+
+// ---------- Busca de capa (sem chave) ----------
+// Filmes: iTunes Search API (títulos em português do Brasil). Se o navegador barrar o fetch, usa JSONP, que a própria Apple oferece.
+function jsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = "fmCb" + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement("script");
+    const fim = () => { delete window[cb]; s.remove(); };
+    window[cb] = d => { fim(); res(d); };
+    s.onerror = () => { fim(); rej(new Error("busca indisponível")); };
+    s.src = url + "&callback=" + cb; document.head.append(s);
+    setTimeout(() => { if (window[cb]) { fim(); rej(new Error("busca demorou")); } }, 8000);
+  });
+}
+async function buscar(tipo, termo) {
+  const q = encodeURIComponent(termo);
+  if (tipo === "serie") {
+    const r = await fetch(`https://api.tvmaze.com/search/shows?q=${q}`).then(r => r.json());
+    return r.slice(0, 8).map(({ show: s }) => ({ titulo: s.name, ano: s.premiered ? +s.premiered.slice(0, 4) : null, poster: (s.image?.medium || "").replace(/^http:/, "https:"), extra: (s.network?.name || s.webChannel?.name || "") }));
+  }
+  const url = `https://itunes.apple.com/search?term=${q}&media=movie&entity=movie&country=BR&lang=pt_br&limit=8`;
+  let d; try { d = await fetch(url).then(r => r.json()); } catch { d = await jsonp(url); }
+  return (d.results || []).map(r => ({ titulo: r.trackName, ano: r.releaseDate ? +r.releaseDate.slice(0, 4) : null, poster: (r.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/300x450bb."), extra: r.primaryGenreName || "" }));
+}
+
+// ---------- Pop-up de adicionar / editar ----------
+function abrir(x = null) {
+  ponte();
+  const novo = !x;
+  x = x || { tipo: localStorage.getItem("jarvis.filmesTipo") || "filme", data: hoje(), nota: 0 };
+  let tipo = x.tipo, poster = x.poster || "", ano = x.ano || null;
+  const f = document.createElement("div");
+  f.className = "lz-fundo";
+  f.innerHTML = `<div class="lz fm-modal" role="dialog" aria-modal="true" aria-label="${novo ? "Registrar o que assistiu" : esc(x.titulo)}" style="--c:#ff8000">
+    <header class="lz-cab"><b>${novo ? "Assisti…" : "Editar registro"}</b><button type="button" class="lz-x" aria-label="Fechar">×</button></header>
+    <form class="lz-corpo" novalidate>
+      <div class="lz-tipos" role="radiogroup" aria-label="Tipo">
+        <button type="button" role="radio" data-t="filme" aria-checked="${tipo === "filme"}">🎬 Filme</button>
+        <button type="button" role="radio" data-t="serie" aria-checked="${tipo === "serie"}">📺 Série</button></div>
+      <div class="fm-topo">
+        <div class="fm-pcapa">${poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"}</div>
+        <div class="fm-tcampos">
+          <label class="lz-campo"><span>Título</span><input name="titulo" autocomplete="off" placeholder="Digite para buscar a capa" value="${esc(x.titulo || "")}"></label>
+          <div class="fm-res" role="listbox" aria-label="Resultados da busca" hidden></div>
+          <div class="lz-grade">
+            <label class="lz-campo"><span>Assisti em</span><input name="data" type="date" max="${hoje()}" value="${esc(x.data)}"></label>
+            <label class="lz-campo fm-temp"${tipo === "serie" ? "" : " hidden"}><span>Temporada</span><input name="temporada" inputmode="numeric" placeholder="Ex.: 1" value="${esc(x.temporada || "")}"></label>
+          </div>
+        </div>
+      </div>
+      <div class="fm-nota">
+        <span class="lz-campo"><span>Nota</span></span>
+        <div class="fm-nin">${estrelas(x.nota, "fm-grande")}<input type="range" name="nota" min="0" max="10" step="1" value="${Math.round((x.nota || 0) * 2)}" aria-label="Nota em meias estrelas"></div>
+        <output class="fm-nval"></output>
+        <label class="fm-tog fm-curtiu"><input type="checkbox" name="curtiu"${x.curtiu ? " checked" : ""}><span>♥</span> Curti</label>
+        <label class="fm-tog"><input type="checkbox" name="revisto"${x.revisto ? " checked" : ""}><span>↻</span> Revi</label>
+      </div>
+      <label class="lz-campo lz-largo"><span>O que achou (opcional)</span><textarea name="resenha" rows="3" maxlength="2000" placeholder="Sua resenha…">${esc(x.resenha || "")}</textarea></label>
+      <p class="lz-msg" role="status" aria-live="polite"></p>
+      <div class="lz-acoes">${novo ? "" : `<button type="button" class="lz-sec fm-apagar" data-apagar>Apagar</button>`}<button type="button" class="lz-sec" data-fechar>Cancelar</button><button type="submit" class="lz-pri">Salvar</button></div>
+    </form></div>`;
+  document.body.append(f); document.documentElement.classList.add("lz-on");
+  const form = f.querySelector("form"), msg = (t, ruim) => { const m = form.querySelector(".lz-msg"); m.textContent = t; m.classList.toggle("erro", !!ruim); };
+  const fechar = () => { f.remove(); document.documentElement.classList.remove("lz-on"); removeEventListener("keydown", tecla); };
+  const tecla = e => { if (e.key === "Escape") fechar(); };
+  addEventListener("keydown", tecla);
+  const res = f.querySelector(".fm-res"), capa = f.querySelector(".fm-pcapa");
+  const mostrarCapa = () => { capa.innerHTML = poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : "🎞️"; };
+  const nota = () => form.nota.value / 2;
+  const pintarNota = () => {
+    f.querySelector(".fm-nin .fm-est span").style.width = nota() * 20 + "%";
+    f.querySelector(".fm-nval").textContent = nota() ? n1(nota()).replace(",0", "") : "sem nota";
+  };
+  pintarNota();
+  form.nota.addEventListener("input", pintarNota);
+  // Toque/clique nas estrelas: metade esquerda de uma estrela dá meia nota (igual ao Letterboxd). O controle deslizante fica para o teclado.
+  const nin = f.querySelector(".fm-nin");
+  const pelaPosicao = e => { const r = nin.getBoundingClientRect(); form.nota.value = Math.max(0, Math.min(10, Math.ceil((e.clientX - r.left) / r.width * 10))); pintarNota(); };
+  nin.addEventListener("pointerdown", e => { e.preventDefault(); nin.setPointerCapture(e.pointerId); pelaPosicao(e); form.nota.focus(); });
+  nin.addEventListener("pointermove", e => { if (nin.hasPointerCapture(e.pointerId)) pelaPosicao(e); });
+
+  // Busca enquanto digita (espera 400 ms parado)
+  let tBusca = 0, ultimaBusca = "";
+  let achados = [];
+  const procurar = async () => {
+    const termo = form.titulo.value.trim(); if (termo.length < 2 || termo === ultimaBusca) return;
+    ultimaBusca = termo; res.hidden = false; res.innerHTML = `<p class="ini-mut">Buscando…</p>`;
+    try {
+      achados = await buscar(tipo, termo);
+      if (form.titulo.value.trim() !== termo) return;
+      res.innerHTML = achados.length ? achados.map((r, i) => `<button type="button" role="option" data-i="${i}">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span>${tipo === "serie" ? "📺" : "🎬"}</span>`}<b>${esc(r.titulo)}</b><small>${r.ano || ""}${r.extra ? " · " + esc(r.extra) : ""}</small></button>`).join("")
+        : `<p class="ini-mut">Nada encontrado. Pode salvar só com o título.</p>`;
+    } catch { res.innerHTML = `<p class="ini-mut">Busca de capa indisponível agora. Pode salvar só com o título.</p>`; }
+  };
+  form.titulo.addEventListener("input", () => { clearTimeout(tBusca); poster = ""; ano = null; mostrarCapa(); tBusca = setTimeout(procurar, 400); });
+
+  f.addEventListener("click", async e => {
+    if (e.target === f || e.target.closest(".lz-x,[data-fechar]")) return fechar();
+    const t = e.target.closest("[data-t]");
+    if (t) {
+      tipo = t.dataset.t;
+      f.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-checked", b === t));
+      f.querySelector(".fm-temp").hidden = tipo !== "serie";
+      ultimaBusca = ""; procurar(); return;
+    }
+    const o = e.target.closest(".fm-res [data-i]");
+    if (o) {
+      const r = achados[+o.dataset.i];
+      form.titulo.value = r.titulo; poster = r.poster; ano = r.ano; ultimaBusca = r.titulo;
+      res.hidden = true; mostrarCapa(); form.data.focus(); return;
+    }
+    if (e.target.closest("[data-apagar]")) {
+      const b = e.target.closest("[data-apagar]");
+      if (b.dataset.certeza !== "1") { b.dataset.certeza = "1"; b.textContent = "Apagar mesmo?"; return; }
+      msg("Apagando…");
+      const r = await pedir("apagar", { id: x.id });
+      if (r.estado !== "salvo") return msg("Não apagou: " + r.erro, true);
+      fechar();
+    }
+  });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const d = { id: x.id || "", titulo: form.titulo.value.trim(), tipo, data: form.data.value, nota: nota(), curtiu: form.curtiu.checked, revisto: form.revisto.checked,
+      temporada: tipo === "serie" ? Number(form.temporada.value) || null : null, resenha: form.resenha.value.trim(), poster, ano };
+    if (!d.titulo) return msg("Escreva o título.", true);
+    if (!d.data || d.data > hoje()) return msg("Escolha a data em que assistiu.", true);
+    if (estado !== "ok") return msg(estado === "sem-login" ? "Entre no Meu Financeiro neste aparelho para salvar." : "Ainda conectando, tente de novo em instantes.", true);
+    const b = form.querySelector(".lz-pri"); b.disabled = true; msg("Salvando…");
+    const r = await pedir("salvar", d);
+    b.disabled = false;
+    if (r.estado !== "salvo") return msg("Não salvou: " + r.erro, true);
+    localStorage.setItem("jarvis.filmesTipo", tipo);
+    fechar();
+  });
+  setTimeout(() => (novo ? form.titulo : form.nota).focus(), 30);
+}
+
+export function mostrar() { ponte(); desenhar(); }
+export { abrir as adicionarFilme };

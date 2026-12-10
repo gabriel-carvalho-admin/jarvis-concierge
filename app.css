@@ -333,10 +333,10 @@ html.lz-on{overflow:hidden}
 .lanc-mais{display:block;width:100%;background:transparent;border:0;border-top:1px solid var(--linha);color:var(--acento);font:inherit;font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}
 
 /* ---------- Aba Início ---------- */
-.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "din" "agenda" "hab" "cal" "veic" "casa" "saude"}
-@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "din agenda" "hab agenda" "casa agenda" "veic veic" "saude saude";align-items:start}}
+.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "din" "agenda" "hab" "cal" "veic" "filmes" "casa" "saude"}
+@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "din agenda" "hab agenda" "casa agenda" "veic veic" "filmes filmes" "saude saude";align-items:start}}
 .ini-frase{grid-area:frase}.ini-tempo{grid-area:tempo}#ini-importante{grid-area:imp}.ini-cal{grid-area:cal}.ini-saude{grid-area:saude}
-#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}#ini-veiculos{grid-area:veic}
+#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}#ini-veiculos{grid-area:veic}#ini-filmes{grid-area:filmes}
 .ini-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px;min-width:0}
 .ini-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .ini-cab h3{margin:0;font-size:15px;font-weight:700}
@@ -517,3 +517,60 @@ html.lz-on{overflow:hidden}
 .vc-ed{padding:0;font-size:11.5px}
 .vc a,.vc-bom{color:#5fd3b5}.vc-atencao{color:#e8b44a}.vc-ruim{color:#ff8a7a}
 @media (max-width:420px){.vc dl>div{grid-template-columns:120px minmax(0,1fr)}}
+
+/* Filmes e séries (diário estilo Letterboxd) */
+.fm-add{font-weight:700}
+.fm-est{--o:#ffb020;position:relative;display:inline-block;width:max-content;align-self:flex-start;font-size:13px;line-height:1;letter-spacing:1px;color:rgba(255,255,255,.16);white-space:nowrap}
+.fm-est::before{content:"★★★★★"}
+.fm-est>span{position:absolute;left:0;top:0;overflow:hidden;color:var(--o);white-space:nowrap}
+.fm-est>span::before{content:"★★★★★"}
+.fm-kpis{display:grid;grid-template-columns:repeat(3,auto) minmax(120px,1fr);gap:8px 22px;align-items:end;margin-bottom:12px}
+.fm-kpis>div{display:flex;flex-direction:column}
+.fm-kpis b{font-size:22px;font-variant-numeric:tabular-nums}.fm-kpis b i{font-style:normal;color:#ffb020;font-size:16px;margin-left:2px}
+.fm-kpis small{font-size:11.5px;color:var(--mut)}
+.fm-dist{display:grid!important;grid-template-columns:repeat(10,1fr);grid-template-rows:38px auto;gap:2px;align-items:end;max-width:220px;justify-self:end;width:100%}
+.fm-dist span{background:#ffb020;border-radius:2px 2px 0 0;opacity:.85}.fm-dist span.z{background:var(--linha);opacity:1}
+.fm-dist small{grid-row:2;font-size:10px;color:#ffb020}.fm-dist small:first-of-type{grid-column:1/3}.fm-dist small:last-of-type{grid-column:6/11;text-align:right}
+.fm-chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.fm-chips button{padding:6px 12px;border-radius:999px;border:1px solid var(--linha);background:transparent;color:var(--mut);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fm-chips button[aria-checked=true]{background:var(--txt);color:var(--bg,#0b1020);border-color:var(--txt)}
+.fm-chips small{opacity:.7;font-weight:500}
+.fm-fila{display:grid;grid-auto-flow:column;grid-auto-columns:112px;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.fm-item{scroll-snap-align:start;display:flex;flex-direction:column;gap:4px;background:none;border:0;padding:0;color:var(--txt);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.fm-capa{position:relative;display:block;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--bg2);border:1px solid var(--linha);transition:transform .15s,border-color .15s}
+.fm-item:hover .fm-capa,.fm-item:focus-visible .fm-capa{transform:translateY(-2px);border-color:#ffb020}
+.fm-capa img{width:100%;height:100%;object-fit:cover;display:block}
+.fm-sem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;padding:8px;box-sizing:border-box;font-size:28px;text-align:center}
+.fm-sem small{font-size:11.5px;line-height:1.2;color:var(--mut);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fm-capa i{position:absolute;bottom:5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:rgba(4,8,20,.75);color:#fff}
+.fm-cor{right:5px;color:#ff6b81!important}.fm-rev{right:28px}.fm-txt{left:5px}
+.fm-item>b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fm-item>b small{color:var(--mut);font-weight:500}
+.fm-item>small{font-size:11px;color:var(--mut)}
+.fm-vazio{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px 8px}
+.fm-vazio>span{font-size:34px}.fm-vazio p{margin:0;color:var(--mut);font-size:13.5px;max-width:340px}
+.fm-topo{display:grid;grid-template-columns:86px 1fr;gap:12px;margin-bottom:12px}
+.fm-pcapa{aspect-ratio:2/3;border-radius:8px;background:var(--bg2);border:1px solid var(--linha);display:grid;place-items:center;font-size:30px;overflow:hidden}
+.fm-pcapa img{width:100%;height:100%;object-fit:cover}
+.fm-tcampos{display:flex;flex-direction:column;gap:10px;min-width:0;position:relative}
+.fm-res{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto;border:1px solid var(--linha);border-radius:10px;background:var(--bg2);padding:4px}
+.fm-res[hidden]{display:none}
+.fm-res p{margin:6px 8px}
+.fm-res button{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:5px 6px;border:0;border-radius:8px;background:none;color:var(--txt);font:inherit;cursor:pointer}
+.fm-res button:hover,.fm-res button:focus-visible{background:rgba(255,255,255,.06)}
+.fm-res img,.fm-res button>span{grid-row:1/3;width:30px;height:45px;border-radius:4px;object-fit:cover;display:grid;place-items:center}
+.fm-res b{font-size:13.5px;font-weight:600}.fm-res small{font-size:11.5px;color:var(--mut)}
+.fm-nota{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:12px}
+.fm-nota>.lz-campo{flex-basis:100%}
+.fm-nin{position:relative;display:inline-block}
+.fm-grande{font-size:32px;letter-spacing:3px}
+.fm-nin input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.fm-nin:focus-within{outline:2px solid #ffb020;outline-offset:4px;border-radius:6px}
+.fm-nval{min-width:66px;font-size:14px;font-weight:700;color:#ffb020}
+.fm-tog{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--linha);font-size:13.5px;cursor:pointer;user-select:none}
+.fm-tog input{position:absolute;opacity:0;pointer-events:none}
+.fm-tog:has(input:checked){border-color:#ffb020;background:rgba(255,176,32,.14)}
+.fm-curtiu:has(input:checked){border-color:#ff6b81;background:rgba(255,107,129,.14)}.fm-curtiu span{color:#ff6b81}
+.fm-tog:focus-within{outline:2px solid #ffb020;outline-offset:2px}
+.fm-modal textarea{border-radius:10px;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;padding:8px 10px;resize:vertical;width:100%;box-sizing:border-box}
+.fm-apagar{margin-right:auto;color:#ff8a7a}
+@media (max-width:560px){.fm-kpis{grid-template-columns:repeat(3,1fr)}.fm-dist{grid-column:1/-1;justify-self:stretch;max-width:none}.fm-fila{grid-auto-columns:96px}}

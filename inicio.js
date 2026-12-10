@@ -403,6 +403,7 @@ export function mostrar() {
   if (!local) pedirLocal();
   carregarTempo(); carregarDados();
   import("./saude.js").then(m => m.mostrar());
+  import("./filmes.js").then(m => m.mostrar());
   clearInterval(relogio);
   relogio = setInterval(() => { if (!document.hidden && !$("#aba-inicio").hidden) carregarTempo(); }, 10 * 60 * 1000);
 }

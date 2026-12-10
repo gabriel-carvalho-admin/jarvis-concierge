@@ -245,6 +245,36 @@ function modoSaude(F, db, u) {
   });
 }
 
+// ---------- Filmes e séries assistidos (diário estilo Letterboxd) ----------
+// Fica na conta do Meu Financeiro: users/{uid}/filmes (uma sessão assistida por documento)
+function modoFilmes(F, db, u) {
+  const col = F.collection(db, "users", u.uid, "filmes");
+  F.onSnapshot(F.query(col, F.orderBy("data", "desc"), F.limit(500)),
+    s => enviar({ estado: "ok", itens: s.docs.map(d => ({ id: d.id, ...d.data(), criado: undefined })) }),
+    e => enviar({ estado: "erro", erro: e.code || e.message }));
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisFilme) return;
+    const { req, acao, d = {} } = e.data.jarvisFilme;
+    try {
+      if (acao === "salvar") {
+        const titulo = txt(d.titulo, 150); if (!titulo) throw new Error("título vazio");
+        if (!diaOk(d.data)) throw new Error("data inválida");
+        const nota = Math.round(Number(d.nota) * 2) / 2;
+        const poster = /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(d.poster || "") ? String(d.poster).slice(0, 400) : "";
+        const o = { titulo, tipo: d.tipo === "serie" ? "serie" : "filme", data: d.data, nota: nota >= 0.5 && nota <= 5 ? nota : 0,
+          curtiu: !!d.curtiu, revisto: !!d.revisto, ano: Number(d.ano) > 1880 && Number(d.ano) < 2100 ? Math.round(d.ano) : null,
+          temporada: d.tipo === "serie" && Number(d.temporada) > 0 ? Math.min(99, Math.round(d.temporada)) : null,
+          resenha: txt(d.resenha, 2000), poster, ts: Date.now() };
+        if (d.id) await F.setDoc(F.doc(col, txt(d.id, 60)), o);
+        else await F.addDoc(col, o);
+      } else if (acao === "apagar") {
+        await F.deleteDoc(F.doc(col, txt(d.id, 60)));
+      } else throw new Error("ação inválida");
+      enviar({ estado: "salvo", req });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 function modoLancar(F, db, u) {
   const mandarOpcoes = () => opcoes(F, db, u.uid).then(o => enviar({ estado: "ok", opcoes: o }), e => enviar({ estado: "erro", erro: e.code || e.message }));
   mandarOpcoes();
@@ -277,6 +307,7 @@ function modoLancar(F, db, u) {
       if (pedido === "casa") return ouvirCasa(F, db, u.uid);
       if (modo === "lancar") return modoLancar(F, db, u);
       if (modo === "saude" && p === "financas") return modoSaude(F, db, u);
+      if (modo === "filmes" && p === "financas") return modoFilmes(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });
