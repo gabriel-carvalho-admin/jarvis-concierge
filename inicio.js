@@ -36,6 +36,7 @@ function pedirLocal() {
     carregarTempo(true);
   }, () => {}, { maximumAge: 30 * 60 * 1000, timeout: 15000 });
 }
+addEventListener("jarvis:local", () => { try { local = JSON.parse(localStorage.getItem("jarvis.local")) || null; } catch (e) {} tempoT = 0; carregarTempo(true); });
 async function carregarTempo(forcar) {
   if (!forcar && tempo && Date.now() - tempoT < 10 * 60 * 1000) return desenharTempo();
   const l = local || TERESINA;

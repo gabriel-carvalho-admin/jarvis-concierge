@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.11.0";
+const VERSAO = "1.12.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -91,8 +91,35 @@ function desenharAreas() {
 
 // ---------- Visor (abre o painel dentro do app) ----------
 function abrir(id) { location.hash = "#/p/" + id; }
+// ---------- Animações (mesmo estilo do Meu Financeiro) ----------
+// Ao trocar de aba: cards sobem em sequência, barras crescem, linhas se desenham e valores em R$ contam até o número.
+// Desligue em Configuração › Animações (ou o sistema com "reduzir movimento").
+window.JARVIS_VERSAO = VERSAO;
+import("./config.js").then(m => m.aplicar());
+const semAnim = () => document.documentElement.classList.contains("sem-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+let animT = 0;
+function animarEntrada() {
+  if (semAnim()) return;
+  document.body.classList.remove("j-anim"); void document.body.offsetWidth; document.body.classList.add("j-anim");
+  clearTimeout(animT); animT = setTimeout(() => document.body.classList.remove("j-anim"), 1600);
+}
+const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+function contar(el) {
+  if (el.dataset.cnt || el.children.length) return;
+  const m = /^(-?)R\$\s?([\d.]+),(\d{2})$/.exec(el.textContent.trim()); if (!m) return;
+  el.dataset.cnt = "1";
+  const alvo = (m[1] ? -1 : 1) * Number(m[2].replace(/\./g, "") + "." + m[3]), fim = el.textContent, t0 = performance.now();
+  const passo = t => { const k = Math.min(1, (t - t0) / 750), e = 1 - Math.pow(1 - k, 3); if (el.isConnected) el.textContent = k < 1 ? brlFmt.format(alvo * e) : fim; if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+new MutationObserver(ms => {
+  if (semAnim() || !document.body.classList.contains("j-anim")) return;
+  for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) n.querySelectorAll?.(".din-v b, .kpi b, .kpi strong, .rel b, .lanc-card b").forEach(contar);
+}).observe(document.getElementById("inicio"), { childList: true, subtree: true });
+
 function aba(nome) {
-  for (const n of ["inicio", "paineis", "relatorios", "casa"]) {
+  animarEntrada();
+  for (const n of ["inicio", "paineis", "relatorios", "casa", "config"]) {
     $("#aba-" + n).hidden = n !== nome;
     $("#tab-" + n).classList.toggle("on", n === nome);
     $("#tab-" + n).setAttribute("aria-selected", n === nome);
@@ -101,11 +128,13 @@ function aba(nome) {
   if (nome === "relatorios") import("./relatorios.js").then(m => m.mostrar());
   if (nome === "casa") import("./casa.js").then(m => m.mostrar());
   if (nome === "inicio") import("./inicio.js").then(m => m.mostrar());
+  if (nome === "config") import("./config.js").then(m => m.mostrar(VERSAO));
 }
 function rota() {
   if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba("relatorios"); return; }
   if (location.hash.startsWith("#/casa")) { fecharVisor(); aba("casa"); return; }
   if (location.hash.startsWith("#/paineis")) { fecharVisor(); aba("paineis"); return; }
+  if (location.hash.startsWith("#/config")) { fecharVisor(); aba("config"); return; }
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const s = m && ATALHOS[m[1]];
   if (!s || !s.url) { fecharVisor(); aba("inicio"); return; }

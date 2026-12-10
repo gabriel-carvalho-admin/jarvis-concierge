@@ -575,3 +575,63 @@ html.lz-on{overflow:hidden}
 .fm-apagar{margin-right:auto;color:#ff8a7a}
 @media (max-width:560px){.fm-kpis{grid-template-columns:repeat(3,1fr)}.fm-dist{grid-column:1/-1;justify-self:stretch;max-width:none}.fm-fila{grid-auto-columns:96px}}
 .vc-modal{width:min(700px,100%)}.vc-modal .mt{color:var(--txt)}.vc dd>span{font-size:13px}
+
+/* ---------- Animações (estilo do Meu Financeiro) ---------- */
+@keyframes jSpring{0%{transform:translateY(14px) scale(.98);opacity:0}60%{transform:translateY(-2px) scale(1.005);opacity:1}100%{transform:none;opacity:1}}
+@keyframes jPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes jFade{from{opacity:0}}
+@keyframes jGrowY{from{transform:scaleY(0)}to{transform:none}}
+@keyframes jGrowX{from{transform:scaleX(0)}to{transform:none}}
+@keyframes jDraw{from{stroke-dashoffset:3000}to{stroke-dashoffset:0}}
+@keyframes jNav{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
+body.j-anim .ini>*,body.j-anim .rel,body.j-anim .secao,body.j-anim .empresa,body.j-anim .cfg-card,body.j-anim .vc-item,body.j-anim .fm-item{animation:jSpring .6s cubic-bezier(.2,.8,.2,1) both}
+body.j-anim .ini>:nth-child(2),body.j-anim .rel:nth-child(2),body.j-anim .cfg-card:nth-child(2),body.j-anim .fm-item:nth-child(2){animation-delay:45ms}
+body.j-anim .ini>:nth-child(3),body.j-anim .rel:nth-child(3),body.j-anim .cfg-card:nth-child(3),body.j-anim .fm-item:nth-child(3){animation-delay:90ms}
+body.j-anim .ini>:nth-child(4),body.j-anim .rel:nth-child(4),body.j-anim .cfg-card:nth-child(4),body.j-anim .fm-item:nth-child(4){animation-delay:135ms}
+body.j-anim .ini>:nth-child(5),body.j-anim .rel:nth-child(5),body.j-anim .cfg-card:nth-child(5),body.j-anim .fm-item:nth-child(5){animation-delay:180ms}
+body.j-anim .ini>:nth-child(6),body.j-anim .rel:nth-child(6),body.j-anim .cfg-card:nth-child(6),body.j-anim .fm-item:nth-child(6){animation-delay:225ms}
+body.j-anim .ini>:nth-child(7),body.j-anim .rel:nth-child(7),body.j-anim .cfg-card:nth-child(7){animation-delay:270ms}
+body.j-anim .ini>:nth-child(n+8),body.j-anim .rel:nth-child(n+8),body.j-anim .cfg-card:nth-child(n+8){animation-delay:315ms}
+body.j-anim svg rect[rx]{transform-box:fill-box;transform-origin:bottom;animation:jGrowY .8s cubic-bezier(.2,.8,.2,1) both}
+body.j-anim svg polyline,body.j-anim svg path[fill=none]{stroke-dasharray:3000;animation:jDraw 1.3s ease both}
+body.j-anim svg polygon{animation:jFade 1.4s ease both}
+body.j-anim .fm-dist span{transform-origin:bottom;animation:jGrowY .8s cubic-bezier(.2,.8,.2,1) both}
+.lz,.vc-modal{animation:jPop .26s cubic-bezier(.2,.8,.2,1)}
+.lz-fundo{animation:jFade .2s ease}
+.ini-card,.rel,.empresa,.cfg-card{transition:transform .22s ease,box-shadow .22s ease}
+.ini-card:hover,.empresa:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,.28)}
+button,.abas a,.chip,.atalho,.atalho-linha,.cfg-conta{transition:transform .25s cubic-bezier(.34,1.56,.64,1),background .15s,box-shadow .15s,filter .15s}
+button:active,.abas a:active,.chip:active,.atalho:active,.atalho-linha:active,.cfg-conta:active{transform:scale(.95)}
+svg rect[rx]{transition:filter .15s}svg rect[rx]:hover{filter:brightness(1.12)}
+@media (min-width:721px){.abas a{animation:jNav .4s cubic-bezier(.2,.8,.2,1) both}.abas a:nth-child(2){animation-delay:40ms}.abas a:nth-child(3){animation-delay:80ms}.abas a:nth-child(4){animation-delay:120ms}.abas a:nth-child(5){animation-delay:160ms}.abas a:nth-child(6){animation-delay:200ms}}
+html.sem-anim *,html.sem-anim *::before,html.sem-anim *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- Configuração ---------- */
+.abas-cfg{margin-top:auto;margin-bottom:6px}
+@media (max-width:720px){.abas-cfg{margin:0}}
+.cfg{max-width:760px;display:flex;flex-direction:column;gap:14px}
+.cfg-tit{margin:4px 0 0;font-size:22px}
+.cfg-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px}
+.cfg-card h3{margin:0 0 8px;font-size:15px}
+.cfg-dica{margin:-4px 0 10px;font-size:12.5px;color:var(--mut)}
+.cfg-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px 18px}
+.cfg-sw,.cfg-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--linha)}
+.cfg-grade .cfg-sw:nth-child(-n+2),.cfg-card h3+.cfg-sw,.cfg-card h3+.cfg-linha,.cfg-dica+.cfg-grade .cfg-sw:first-child{border-top:0}
+.cfg-sw{cursor:pointer}
+.cfg-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.cfg-tx b{font-size:14px;font-weight:600}.cfg-tx small{font-size:12px;color:var(--mut)}
+.cfg-sw input{position:absolute;opacity:0;pointer-events:none}
+.cfg-sw i{flex:none;width:42px;height:24px;border-radius:999px;background:var(--linha);position:relative;transition:background .2s}
+.cfg-sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.cfg-sw input:checked+i{background:var(--acento)}.cfg-sw input:checked+i::after{transform:translateX(18px)}
+.cfg-sw input:focus-visible+i{outline:2px solid var(--acento);outline-offset:2px}
+.cfg-bts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.cfg-bt{flex:none;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cfg-bt:hover{border-color:var(--acento)}
+.cfg-perigo{color:#ff8a7a}.cfg-perigo:hover{border-color:#ff8a7a}
+.cfg-contas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.cfg-conta{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--linha);background:var(--bg2);color:var(--txt);text-decoration:none;font-size:14px;font-weight:600}
+.cfg-conta span{font-size:18px}.cfg-conta i{margin-left:auto;font-style:normal;color:var(--mut)}
+.cfg-conta:hover{border-color:var(--acento)}
+.cfg-msg{margin:6px 0 0;min-height:16px;font-size:13px;color:var(--acento)}
+@media (max-width:560px){.cfg-linha{flex-direction:column;align-items:stretch}.cfg-bts{justify-content:flex-start}}

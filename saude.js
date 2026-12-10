@@ -258,7 +258,7 @@ export function novaPesagem() {
       if (!perfil.altura) setTimeout(editarPerfil, 300);
     });
 }
-function editarPerfil() {
+export function editarPerfil() {
   ponte();
   modal("Seus dados", `<div class="lz-grade">
       ${campo("Altura (cm)", `<input name="altura" inputmode="numeric" placeholder="Ex.: 178" value="${esc(perfil.altura || "")}">`)}
