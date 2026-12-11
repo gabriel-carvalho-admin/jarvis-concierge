@@ -93,6 +93,23 @@ export const PLANOS = {
       pneus: { nome: "Pneus (calibragem e desgaste)", ic: "🛞", acao: "verificar", km: 1000, meses: 0, re: PNEU, obs: "Calibrar toda semana." }
     }
   },
+  "fiat-palio-10-mpi": {
+    nome: "Fiat Palio 1.0 MPI 8V (1996–2000)", marca: /palio/i,
+    fonte: "Plano de manutenção programada da Fiat para o Palio 1.0 MPI 8V (motor Fiasa, revisões a cada 10.000 km). O manual original não está aberto na internet: se tiver o seu, confira e ajuste cada item.",
+    itens: {
+      revisao: comum.revisao,
+      oleo: { ...comum.oleo, obs: "Uso severo (trajetos curtos, poeira, trânsito pesado): a cada 5.000 km ou 6 meses." },
+      ar: { nome: "Filtro de ar do motor", ic: "🌬️", acao: "trocar", km: 20000, meses: 24, sev: [10000, 12], re: ARMOTOR, obs: "Limpar a cada 10.000 km." },
+      combustivel: { ...comum.combustivel, km: 20000, meses: 24 },
+      velas: { nome: "Velas de ignição", ic: "⚡", acao: "trocar", km: 20000, meses: 0, re: VELA, obs: "Confira os cabos de vela junto." },
+      dentada: { nome: "Correia dentada e tensor", ic: "⛓️", acao: "trocar", km: 50000, meses: 48, sev: [40000, 36], re: DENT, obs: "No motor Fiasa, se a correia arrebentar o motor para na hora e pode empenar válvulas." },
+      acessorios: { nome: "Correia do alternador", ic: "🔁", acao: "trocar", km: 50000, meses: 48, re: ACESS, obs: "Verificar a tensão a cada 10.000 km. Troque junto com a dentada." },
+      freios: comum.freios, fluidoFreio: { ...comum.fluidoFreio, sev: null },
+      arrefecimento: { ...comum.arrefecimento, km: 40000, meses: 24, obs: "Use aditivo Paraflu (ou equivalente) na proporção indicada no reservatório." },
+      suspensao: comum.suspensao, alinhamento: { ...comum.alinhamento, km: 10000, meses: 12 },
+      cambio: { ...comum.cambio, km: 20000, meses: 24 }
+    }
+  },
   "generico": {
     nome: "Plano genérico (carro flex)", fonte: "Prazos comuns de mercado. Ajuste cada item pelo manual do seu veículo.", generico: true,
     itens: {
@@ -122,6 +139,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 export function planoSugerido(v) {
   const n = `${v.nome || ""} ${v.modelo || ""}`;
   if (/march/i.test(n)) return /1[.,]6/.test(n) ? "nissan-march-16" : "nissan-march-10";
+  if (/palio/i.test(n)) return "fiat-palio-10-mpi";
   if (/kombi/i.test(n) && !/1[.,]4|flex/i.test(n)) return "kombi-16-ar";
   if (/\bcg\b|cg ?150|\bfan\b/i.test(n)) return "honda-cg150-fan";
   return "generico";
