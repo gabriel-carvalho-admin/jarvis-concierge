@@ -18,6 +18,13 @@ const DENT = R("correia dentada|correia de sincron|kit correia|tensor");
 const ACESS = R("correia (do |de )?(alternador|acess[óo]rios|poly|auxiliar)|correia micro|correia v\\b");
 const REV = R("revis[ãa]o");
 const CAMBIO = R("[óo]leo (do |de |da )?(c[aâ]mbio|transmiss)");
+const VALV = R("v[áa]lvula|folga");
+const GRAXA = R("graxa|graxeira|engraxa");
+const CORR = R("corrente|kit (de )?(tra[çc][ãa]o|rela[çc][ãa]o)|rela[çc][ãa]o|coroa|pinh[ãa]o");
+const SUSPF = R("[óo]leo (da |do )?(suspens|garfo|bengala)|retentor|bengala");
+const TELA = R("tela (do |de )?(filtro|[óo]leo)|filtro centr[íi]fugo");
+const PNEU = R("pneu|calibra");
+const FERR = R("ferrugem|funilaria|lanternagem|corros");
 
 // Itens: id, nome, ic, acao (trocar|verificar), km, meses, sev:[km,meses] em uso severo, re (para achar nas despesas), obs
 const comum = {
@@ -48,6 +55,44 @@ export const PLANOS = {
       velas: { nome: "Velas de ignição (irídio)", ic: "⚡", acao: "trocar", km: 100000, meses: 0, re: VELA },
       acessorios: { nome: "Correia de acessórios (alternador)", ic: "🔁", acao: "verificar", km: 40000, meses: 24, re: ACESS, obs: "Motor 1.6 usa corrente de comando, sem troca programada." } }
   },
+  "kombi-16-ar": {
+    nome: "VW Kombi 1.6 a ar (até 2005)", marca: /kombi/i,
+    fonte: "Prazos de referência para o motor VW 1600 a ar, usados por oficinas especializadas. O caderno Manutenção e Garantia da VW não está publicado na internet: se tiver o seu, confira e ajuste cada item.",
+    itens: {
+      revisao: { ...comum.revisao, km: 5000, meses: 6 },
+      oleo: { nome: "Óleo do motor (e filtro ou tela)", ic: "🛢️", acao: "trocar", km: 5000, meses: 6, sev: [2500, 3], re: OLEO, obs: "Óleo 20W-50 mineral. Troque o filtro em toda troca; se o motor não tiver filtro, limpe a tela do cárter. Motor a ar depende do óleo para esfriar: confira o nível toda semana." },
+      valvulas: { nome: "Folga das válvulas (regulagem)", ic: "🔧", acao: "fazer", km: 5000, meses: 6, re: VALV, obs: "Com o motor frio. Válvula sem folga queima; com folga demais faz barulho." },
+      velas: { nome: "Velas de ignição e cabos", ic: "⚡", acao: "trocar", km: 10000, meses: 12, re: VELA, obs: "Confira o ponto de ignição junto." },
+      ar: { nome: "Filtro de ar", ic: "🌬️", acao: "trocar", km: 10000, meses: 12, sev: [5000, 6], re: ARMOTOR },
+      combustivel: { ...comum.combustivel, obs: "Troque também as mangueiras de combustível ressecadas: vazamento perto do motor pega fogo." },
+      correia: { nome: "Correia do alternador e da ventoinha", ic: "🔁", acao: "verificar", km: 5000, meses: 6, re: ACESS, obs: "Se arrebentar, a ventoinha para e o motor esquenta em minutos. Leve uma reserva." },
+      graxeiras: { nome: "Lubrificar a suspensão dianteira (graxeiras)", ic: "🧴", acao: "fazer", km: 5000, meses: 6, re: GRAXA },
+      freios: { nome: "Freios (pastilhas, lonas e regulagem)", ic: "🛑", acao: "verificar", km: 10000, meses: 12, sev: [5000, 6], re: PAST },
+      fluidoFreio: { ...comum.fluidoFreio, meses: 12, sev: null },
+      suspensao: { nome: "Suspensão, direção e homocinéticas", ic: "🔩", acao: "verificar", km: 10000, meses: 12, re: SUSP },
+      alinhamento: { ...comum.alinhamento, km: 10000, meses: 12 },
+      cambio: comum.cambio,
+      ferrugem: { nome: "Carroceria e assoalho (ferrugem)", ic: "🪛", acao: "verificar", km: 0, meses: 6, re: FERR }
+    }
+  },
+  "honda-cg150-fan": {
+    nome: "Honda CG 150 Fan ESi / ESDi (2009–2015)", marca: /\bcg\b|fan\b/i,
+    fonte: "Manual do Proprietário Honda CG150 Fan ESDi, tabela de manutenção (revisões a cada 4.000 km). Em poeira, lama, chuva ou acelerações fortes, faça antes.",
+    itens: {
+      revisao: { nome: "Revisão periódica", ic: "🧰", acao: "fazer", km: 4000, meses: 12, re: REV, obs: "A primeira é aos 1.000 km. Depois a cada 4.000 km." },
+      oleo: { nome: "Óleo do motor", ic: "🛢️", acao: "trocar", km: 4000, meses: 12, re: OLEO, obs: "SAE 10W-30 SJ (JASO MA), 1,0 litro na troca. Confira o nível todo dia antes de sair." },
+      corrente: { nome: "Corrente de transmissão", ic: "⛓️", acao: "fazer", km: 1000, meses: 0, re: CORR, obs: "Verificar, ajustar e lubrificar a cada 1.000 km. Em chuva ou poeira, antes." },
+      valvulas: { nome: "Folga das válvulas", ic: "🔧", acao: "verificar", km: 4000, meses: 0, re: VALV },
+      freios: { nome: "Freios (sapatas, pastilhas e nível do fluido)", ic: "🛑", acao: "verificar", km: 4000, meses: 0, re: PAST },
+      velas: { nome: "Vela de ignição", ic: "⚡", acao: "trocar", km: 8000, meses: 0, re: VELA, obs: "Verificar aos 4.000 km." },
+      combustivel: { nome: "Filtro de combustível", ic: "⛽", acao: "trocar", km: 12000, meses: 0, re: COMB },
+      tela: { nome: "Tela do filtro de óleo e filtro centrífugo", ic: "🧽", acao: "fazer", km: 12000, meses: 0, re: TELA, obs: "Limpar." },
+      ar: { nome: "Filtro de ar (úmido)", ic: "🌬️", acao: "trocar", km: 16000, meses: 0, re: ARMOTOR, obs: "Em poeira, troque antes." },
+      suspF: { nome: "Óleo da suspensão dianteira", ic: "🔩", acao: "trocar", km: 16000, meses: 0, re: SUSPF },
+      fluidoFreio: { nome: "Fluido de freio", ic: "🧪", acao: "trocar", km: 0, meses: 24, re: FFREIO },
+      pneus: { nome: "Pneus (calibragem e desgaste)", ic: "🛞", acao: "verificar", km: 1000, meses: 0, re: PNEU, obs: "Calibrar toda semana." }
+    }
+  },
   "generico": {
     nome: "Plano genérico (carro flex)", fonte: "Prazos comuns de mercado. Ajuste cada item pelo manual do seu veículo.", generico: true,
     itens: {
@@ -77,6 +122,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 export function planoSugerido(v) {
   const n = `${v.nome || ""} ${v.modelo || ""}`;
   if (/march/i.test(n)) return /1[.,]6/.test(n) ? "nissan-march-16" : "nissan-march-10";
+  if (/kombi/i.test(n) && !/1[.,]4|flex/i.test(n)) return "kombi-16-ar";
+  if (/\bcg\b|cg ?150|\bfan\b/i.test(n)) return "honda-cg150-fan";
   return "generico";
 }
 
