@@ -461,7 +461,9 @@ function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 
 export function abrirGoogle() {
   ponteJ();
-  const a = J.docs.agenda || {}, chave = a.chave || (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "");
+  // a chave fica guardada neste aparelho até salvar, para não mudar se a janela for fechada no meio da configuração
+  const a = J.docs.agenda || {}, chave = a.chave || LS.get("jarvis.gcalChave", "") || (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "");
+  if (!a.chave) LS.set("jarvis.gcalChave", chave);
   const cals = [...new Set((gcal.eventos || []).map(e => e.cal))].sort(), ocultas = new Set(a.ocultas || []);
   const j = I.janela("📅 Agenda do Google no Jarvis", `<div class="gc">
     ${a.url ? `<p class="${gcalErro ? "neg" : "ini-ok"}">${gcalErro ? "⚠️ " + esc(gcalErro) : `✓ Ligada · ${gcal.eventos?.length || 0} compromissos lidos${gcal.t ? " às " + new Date(gcal.t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}`}</p>` : ""}
