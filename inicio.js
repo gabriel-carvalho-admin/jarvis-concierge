@@ -2,6 +2,7 @@
 // Os dados dos painéis vêm pela ponte (mesmo login de cada painel); o tempo vem do Open-Meteo (gratuito, sem chave).
 import { brl } from "./graficos.js";
 import { resumo as resumoManut, tela as telaManut, ligar as ligarManut } from "./manutencao.js";
+import * as X from "./cards.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -149,6 +150,8 @@ function eventosDoDia(d) {
     F.projetos.filter(p => p.data === d).forEach(p => ev.push({ k: "evento", t: "Dilcar: " + p.nome }));
   }
   (saude?.medicoes || []).filter(m => m.data === d).forEach(m => ev.push({ k: "peso", t: `Pesagem: ${String(m.peso).replace(".", ",")} kg` }));
+  X.datasDoDia(d).forEach(x => ev.push(x));
+  X.googleDoDia(d).forEach(x => ev.push(x));
   return ev;
 }
 function desenharCalendario() {
@@ -167,9 +170,9 @@ function desenharCalendario() {
       <span class="cal-nav"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><button type="button" data-mes="0">Hoje</button><button type="button" data-mes="1" aria-label="Próximo mês">›</button></span></div>
     <div class="cal-sem" aria-hidden="true">${["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<span>${x}</span>`).join("")}</div>
     <div class="cal-grade">${cel}</div>
-    <div class="cal-leg" aria-hidden="true"><span><em class="ct-conta"></em>A pagar</span><span><em class="ct-receber"></em>A receber</span><span><em class="ct-evento"></em>Evento Dilcar</span><span><em class="ct-peso"></em>Pesagem</span></div>
+    <div class="cal-leg" aria-hidden="true"><span><em class="ct-conta"></em>A pagar</span><span><em class="ct-receber"></em>A receber</span><span><em class="ct-evento"></em>Evento Dilcar</span><span><em class="ct-peso"></em>Pesagem</span><span><em class="ct-data"></em>Data importante</span>${X.googleLigado() ? `<span><em class="ct-google"></em>Google</span>` : ""}</div>
     <div class="cal-det"><div class="cal-det-cab"><b>${nomeSel.charAt(0).toUpperCase() + nomeSel.slice(1)}</b><button type="button" class="ini-link" data-ini="lancar-dia">+ Lançar neste dia</button></div>
-      ${evSel.length ? `<ul>${evSel.map(e => `<li><em class="ct-${e.k}"></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>` : `<p class="ini-mut">Nada marcado neste dia.</p>`}</div>`;
+      ${evSel.length ? `<ul>${evSel.map(e => `<li><em class="ct-${e.k}" ${e.cor ? `style="background:${esc(e.cor)}"` : ""}></em><span>${esc(e.t)}${e.cal ? ` <small class="ag-cal">${esc(e.cal)}</small>` : ""}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>` : `<p class="ini-mut">Nada marcado neste dia.</p>`}</div>`;
 }
 
 // ---------- Eventos ----------
@@ -191,7 +194,9 @@ document.addEventListener("click", e => {
 });
 addEventListener("jarvis:saude", e => { saude = e.detail; redesenhar(); });
 
-function redesenhar() { desenharImportante(); desenharCalendario(); desenharDinheiro(); desenharAgenda(); desenharHabitos(); desenharVeiculos(); desenharFrase(); }
+function redesenhar() { desenharImportante(); desenharCalendario(); desenharDinheiro(); desenharAgenda(); desenharHabitos(); desenharVeiculos(); desenharFrase(); X.desenharExtras(); }
+function redesenharAgenda() { desenharAgenda(); desenharCalendario(); desenharFrase(); }
+export { dados, dadosT, saude, casaD, tempo, redesenhar, redesenharAgenda, janela, vazio, sec, kpis, linhaL, lista, barras, linhaGraf, vendaSV, vendaFR, DETALHE };
 
 // ---------- Frase do Jarvis: o dia em uma linha ----------
 function desenharFrase() {
@@ -205,6 +210,8 @@ function desenharFrase() {
     const ev = F.projetos.filter(p => p.data && p.data >= h && p.data <= somaDias(h, 3) && p.status !== "concluido").sort((a, b) => a.data.localeCompare(b.data))[0];
     if (ev) { const n = Math.round((deIso(ev.data) - deIso(h)) / 864e5); partes.push(`${ev.nome} da Dilcar é ${n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`}`); }
   }
+  const gHoje = X.googleDoDia(h).filter(e => e.t);
+  if (gHoje.length) partes.push(`você tem ${gHoje.length} compromisso${gHoje.length > 1 ? "s" : ""} na agenda hoje${gHoje[0].t ? ` (${gHoje[0].t}${gHoje.length > 1 ? "…" : ""})` : ""}`);
   if (tempo) {
     const hr = tempo.hourly, agora = new Date().getHours(), i0 = hr.time.findIndex(t => t.slice(0, 10) === h);
     const ch = i0 < 0 ? -1 : hr.time.findIndex((t, i) => i >= i0 + agora && t.slice(0, 10) === h && hr.precipitation_probability[i] >= 50);
@@ -244,25 +251,40 @@ function desenharDinheiro() {
 }
 
 // ---------- Agenda da semana ----------
+// Filtro: tudo, só pessoal ou só Dilcar (eventos da Dilcar, agenda do Google da Dilcar e datas da lista Dilcar)
+let agFiltro = (() => { try { return localStorage.getItem("jarvis.agFiltro") || "tudo"; } catch (e) { return "tudo"; } })();
+const ehDilcar = e => e.k === "evento" || e.dilcar || e.lista === "dilcar";
+const filtrarAg = ev => agFiltro === "tudo" ? ev : ev.filter(e => agFiltro === "dilcar" ? ehDilcar(e) : !ehDilcar(e));
+function itensAgenda(d, i) {
+  const h = hoje(), F = dados.financas, ev = [];
+  if (F) {
+    F.lancamentos.filter(l => l.data === d && !l.efetivada && !l.cartao && (l.tipo === "despesa" || l.tipo === "receita"))
+      .forEach(l => ev.push({ k: l.tipo === "despesa" ? "conta" : "receber", t: l.descricao, v: l.valor }));
+    F.projetos.filter(p => p.data === d && p.status !== "concluido").forEach(p => ev.push({ k: "evento", t: p.nome }));
+  }
+  if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor }));
+  X.datasDoDia(d).forEach(x => ev.push(x));
+  X.googleDoDia(d).sort((a, b) => a.t.localeCompare(b.t)).forEach(x => ev.push(x));
+  return filtrarAg(ev);
+}
+const itemAg = e => `<li class="ag-${e.k}"><em ${e.cor ? `style="background:${esc(e.cor)}"` : ""}></em><span>${esc(e.t)}${e.cal ? ` <small class="ag-cal">${esc(e.cal)}</small>` : ""}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`;
 function desenharAgenda() {
   const c = $("#ini-agenda"); if (!c) return;
   const h = hoje(), F = dados.financas, dias = [];
   for (let i = 0; i < 7; i++) {
-    const d = somaDias(h, i), ev = [];
-    if (F) {
-      F.lancamentos.filter(l => l.data === d && !l.efetivada && !l.cartao && (l.tipo === "despesa" || l.tipo === "receita"))
-        .forEach(l => ev.push({ k: l.tipo === "despesa" ? "conta" : "receber", t: l.descricao, v: l.valor }));
-      F.projetos.filter(p => p.data === d && p.status !== "concluido").forEach(p => ev.push({ k: "evento", t: p.nome }));
-    }
-    if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor }));
+    const d = somaDias(h, i), ev = itensAgenda(d, i);
     const wi = tempo?.daily?.time?.indexOf(d) ?? -1, w = wi >= 0 ? wmo(tempo.daily.weather_code[wi]) : null;
     dias.push({ d, ev, w: w ? `${w.ic} ${Math.round(tempo.daily.temperature_2m_max[wi])}°${tempo.daily.precipitation_probability_max[wi] >= 50 ? ` · ☔ ${tempo.daily.precipitation_probability_max[wi]}%` : ""}` : "" });
   }
   const nome = (d, i) => i === 0 ? "Hoje" : i === 1 ? "Amanhã" : deIso(d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "") + " " + dm(d);
-  c.innerHTML = `<div class="ini-cab"><h3>Agenda da semana</h3></div>
+  const g = X.gcalStatus();
+  c.innerHTML = `<div class="ini-cab"><h3>Agenda da semana</h3><span class="ag-filtro" role="radiogroup" aria-label="Mostrar">${[["tudo", "Tudo"], ["pessoal", "Pessoal"], ["dilcar", "Dilcar"]].map(([v, r]) => `<button type="button" role="radio" aria-checked="${agFiltro === v}" data-agf="${v}">${r}</button>`).join("")}</span></div>
     ${!F && !dadosT ? `<p class="ini-mut">Carregando…</p>` : `<ol class="ag">${dias.map((x, i) => `<li class="${x.ev.length ? "" : "ag-livre"}"><div class="ag-dia"><b>${nome(x.d, i)}</b><small>${x.w}</small></div>
-      ${x.ev.length ? `<ul>${x.ev.map(e => `<li class="ag-${e.k}"><em></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>` : `<span class="ag-nada">livre</span>`}</li>`).join("")}</ol>`}`;
+      ${x.ev.length ? `<ul>${x.ev.map(itemAg).join("")}</ul>` : `<span class="ag-nada">livre</span>`}</li>`).join("")}</ol>`}
+    <p class="ini-mut ini-pe">${X.googleLigado() ? `📅 Google Agenda ligada${g.erro ? ` · <span class="neg">${esc(g.erro)}</span>` : g.t ? ` · lida às ${new Date(g.t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""} · <button type="button" class="ini-link" data-x="gc-atualizar">↻</button><button type="button" class="ini-link" data-x="gc-abrir">ajustar</button>`
+      : `<button type="button" class="ini-link" data-x="gc-abrir">📅 Ligar minha agenda do Google</button>`}</p>`;
 }
+document.addEventListener("click", e => { const b = e.target.closest("#ini-agenda [data-agf]"); if (!b) return; agFiltro = b.dataset.agf; try { localStorage.setItem("jarvis.agFiltro", agFiltro); } catch (x) {} desenharAgenda(); });
 
 // ---------- Veículos ----------
 const VICO = { carro: "🚗", moto: "🏍️", utilitario: "🚐", caminhao: "🚚", outro: "🚙" };
@@ -387,7 +409,7 @@ const LIG = new Set(["on", "open", "opening", "unlocked", "playing", "heat", "co
 const ICO = { light: "💡", switch: "🔌", input_boolean: "🔘", fan: "🌀", climate: "❄️", cover: "🪟", lock: "🔒", media_player: "📺", scene: "🎬", script: "⚙️" };
 function casaPonte() {
   if (casaF) return;
-  casaF = document.createElement("iframe"); casaF.hidden = true; casaF.title = "ponte"; casaF.src = "ponte.html?p=casa&leve=1&chave=inicio-casa";
+  casaF = document.createElement("iframe"); casaF.hidden = true; casaF.title = "ponte"; casaF.src = `ponte.html?p=casa&leve=1&chave=inicio-casa&desde=${somaDias(hoje(), -40)}`;
   document.body.append(casaF);
 }
 addEventListener("message", e => {
@@ -395,7 +417,7 @@ addEventListener("message", e => {
   const m = e.data;
   if (m.estado === "comando-erro") casaPend.delete(m.id);
   if (m.estado === "ok") casaD = m.dados; else if (!m.estado.startsWith("comando")) casaD = { erro: m.estado };
-  desenharCasa();
+  desenharCasa(); X.desenharExtras("energia");
 });
 function desenharCasa() {
   const c = $("#ini-casa"); if (!c) return;
@@ -432,6 +454,7 @@ export function mostrar() {
   carregarTempo(); carregarDados();
   import("./saude.js").then(m => m.mostrar());
   import("./filmes.js").then(m => m.mostrar());
+  X.mostrar();
   clearInterval(relogio);
   relogio = setInterval(() => { if (!document.hidden && !$("#aba-inicio").hidden) carregarTempo(); }, 10 * 60 * 1000);
 }
@@ -584,17 +607,18 @@ const DETALHE = {
   "ini-filmes"() { import("./filmes.js").then(m => janela("🎬 Filmes e séries", m.detalhes(), "#ffb020")); },
   "ini-saude"() { import("./saude.js").then(m => janela("⚖️ Saúde · histórico", m.detalhes(), "#00a888")); }
 };
+Object.assign(DETALHE, X.DETALHES);
 function agendaJanela(n, titulo) {
   const h = hoje(), F = dados.financas, dias = [];
-  for (let i = 0; i < n; i++) { const d = somaDias(h, i), ev = eventosDoDia(d).filter(e => e.k !== "peso"); if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor })); if (ev.length) dias.push({ d, ev }); }
+  for (let i = 0; i < n; i++) { const d = somaDias(h, i), ev = filtrarAg(eventosDoDia(d).filter(e => e.k !== "peso")); if (i === 0 && F) F.lancamentos.filter(l => l.data < h && l.tipo === "despesa" && !l.efetivada && !l.cartao).forEach(l => ev.unshift({ k: "atraso", t: l.descricao + " (atrasada)", v: l.valor })); if (ev.length) dias.push({ d, ev }); }
   const todos = dias.flatMap(x => x.ev), soma = k => todos.filter(e => e.k === k).reduce((s, e) => s + (e.v || 0), 0);
-  janela(titulo, kpis([["A pagar", brl(soma("conta") + soma("atraso")), `${todos.filter(e => e.k === "conta" || e.k === "atraso").length} contas`, "neg"], ["A receber", brl(soma("receber")), "", "pos"], ["Eventos", todos.filter(e => e.k === "evento").length]])
+  janela(titulo, kpis([["A pagar", brl(soma("conta") + soma("atraso")), `${todos.filter(e => e.k === "conta" || e.k === "atraso").length} contas`, "neg"], ["A receber", brl(soma("receber")), "", "pos"], ["Eventos", todos.filter(e => e.k === "evento").length], ["Compromissos", todos.filter(e => e.k === "google" || e.k === "data").length]])
     + (dias.length ? dias.map(({ d, ev }) => { const wi = tempo?.daily?.time?.indexOf(d) ?? -1, w = wi >= 0 ? wmo(tempo.daily.weather_code[wi]) : null;
-      return sec(`${d === h ? "Hoje" : d === somaDias(h, 1) ? "Amanhã" : diaSem(d)} ${dm(d)}`, `<ul class="dt-ev">${ev.map(e => `<li><em class="ct-${e.k === "atraso" ? "conta" : e.k}"></em><span>${esc(e.t)}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>`, w ? `<small class="ini-mut">${w.ic} ${Math.round(tempo.daily.temperature_2m_max[wi])}°</small>` : ""); }).join("") : vazio("Nenhuma conta ou evento nos próximos dias.")), "#a07cf0");
+      return sec(`${d === h ? "Hoje" : d === somaDias(h, 1) ? "Amanhã" : diaSem(d)} ${dm(d)}`, `<ul class="dt-ev">${ev.map(e => `<li><em class="ct-${e.k === "atraso" ? "conta" : e.k}" ${e.cor ? `style="background:${esc(e.cor)}"` : ""}></em><span>${esc(e.t)}${e.cal ? ` <small class="ag-cal">${esc(e.cal)}</small>` : ""}</span>${e.v != null ? `<b>${brl(e.v)}</b>` : ""}</li>`).join("")}</ul>`, w ? `<small class="ini-mut">${w.ic} ${Math.round(tempo.daily.temperature_2m_max[wi])}°</small>` : ""); }).join("") : vazio("Nenhuma conta ou evento nos próximos dias.")), "#a07cf0");
 }
 
 // Tocar no card (fora de botões e links) abre a janela; Enter no card focado também
-const INTERATIVO = "button,a,input,select,textarea,label,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item";
+const INTERATIVO = "button,a,input,select,textarea,label,form,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item," + X.INTERATIVO;
 document.addEventListener("click", e => {
   const dtm = e.target.closest("[data-dt-manut]"); if (dtm) { abrirManut(dtm.dataset.dtManut); return; }
   const dtf = e.target.closest("[data-dt-fech]"); if (dtf) { import("./lancar.js").then(m => m.abrirLancar({ destino: "sucoverde", tipo: "fechamento", data: dtf.dataset.dtFech })); return; }
