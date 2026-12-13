@@ -6,8 +6,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const ler = (k, pad) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? pad; } catch { return pad; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-export const CARDS = [["ini-frase", "Frase do Jarvis"], ["ini-tempo", "Previsão do tempo"], ["ini-importante", "Importante hoje"], ["ini-dinheiro", "Dinheiro"], ["ini-agenda", "Agenda da semana"],
-  ["ini-habitos", "Hábitos de hoje"], ["ini-cal", "Calendário"], ["ini-casa", "Casa agora"], ["ini-veiculos", "Veículos"], ["ini-filmes", "Filmes e séries"], ["ini-saude", "Saúde"]];
+export const CARDS = [["ini-frase", "Frase do Jarvis"], ["ini-tempo", "Previsão do tempo"], ["ini-importante", "Importante hoje"], ["ini-contas", "Contas a vencer"], ["ini-empresas", "Empresas hoje"], ["ini-dinheiro", "Dinheiro"], ["ini-agenda", "Agenda da semana"],
+  ["ini-tarefas", "Tarefas"], ["ini-datas", "Datas importantes"], ["ini-habitos", "Hábitos de hoje"], ["ini-agua", "Água e sono"], ["ini-cal", "Calendário"], ["ini-metas", "Metas do mês"], ["ini-energia", "Energia solar hoje"], ["ini-casa", "Casa agora"], ["ini-cotacoes", "Cotações"], ["ini-veiculos", "Veículos"], ["ini-filmes", "Filmes e séries"], ["ini-saude", "Saúde"]];
 
 // Aplica as escolhas salvas (chamado na abertura do app)
 export function aplicar() {
@@ -34,6 +34,9 @@ export function mostrar(versao) {
       <div class="cfg-linha"><span class="cfg-tx"><b>Local</b><small>${local ? esc(local.nome || "Personalizado") + (local.fixo ? " (fixo)" : local.nome === "Teresina" ? " (pela sua localização)" : "") : "Automático (pede a localização; sem permissão usa Teresina)"}</small></span>
         <span class="cfg-bts"><button type="button" class="cfg-bt" data-acao="local-gps">📍 Usar minha localização</button><button type="button" class="cfg-bt" data-acao="local-the">Teresina</button></span></div>
     </section>
+    <section class="cfg-card"><h3>Agenda do Google</h3>
+      <div class="cfg-linha"><span class="cfg-tx"><b>Compromissos do Google na agenda do Jarvis</b><small>Lidos por um script na sua conta Google. Aparecem na Agenda da semana, no Calendário e nas Datas importantes.</small></span><button type="button" class="cfg-bt" data-acao="google">📅 Ligar / ajustar</button></div>
+    </section>
     <section class="cfg-card"><h3>Saúde</h3>
       <div class="cfg-linha"><span class="cfg-tx"><b>Perfil</b><small>Altura, meta de peso, sexo e nascimento (fica na conta do Meu Financeiro)</small></span><button type="button" class="cfg-bt" data-acao="perfil">Editar</button></div>
     </section>
@@ -58,6 +61,7 @@ document.addEventListener("change", e => {
 document.addEventListener("click", async e => {
   const b = e.target.closest("#aba-config [data-acao]"); if (!b) return;
   const a = b.dataset.acao;
+  if (a === "google") { (await import("./cards.js")).abrirGoogle(); return; }
   if (a === "perfil") import("./saude.js").then(m => m.editarPerfil?.());
   if (a === "local-the") { gravar("jarvis.local", { lat: -5.0892, lon: -42.8019, nome: "Teresina", fixo: true }); dispatchEvent(new Event("jarvis:local")); mostrar(window.JARVIS_VERSAO || ""); msg("Previsão do tempo usando Teresina."); }
   if (a === "local-gps") {

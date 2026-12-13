@@ -33,12 +33,13 @@ function ouvirCasa(F, db, uid) {
     F.addDoc(u("casaComandos"), { id: String(id), acao: String(acao), ...(valor != null ? { valor: Number(valor) } : {}), ts: Date.now() })
       .then(() => enviar({ estado: "comando-ok", id }), err => enviar({ estado: "comando-erro", id, erro: err.code || err.message }));
   });
-  if (leve) return;
-  // Faturas da Equatorial lançadas no Meu Financeiro › Energia (sem o anexo, que pode ser grande)
+  // Faturas da Equatorial lançadas no Meu Financeiro › Energia (sem o anexo, que pode ser grande) e a energia por dia
+  // (o card "Energia solar hoje" do Início também usa, por isso vêm mesmo no modo leve)
   dados.faturas = [];
   F.onSnapshot(u("energia"), s => { dados.faturas = s.docs.map(d => { const x = { id: d.id, ...d.data() }; delete x.anexo; return x; }); mandar(); }, () => {});
-  F.onSnapshot(F.query(u("energiaHist"), F.orderBy("t", "desc"), F.limit(48)), s => { dados.horas = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
   F.onSnapshot(F.query(u("energiaDia"), F.where(F.documentId(), ">=", desde)), s => { dados.dias = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
+  if (leve) return;
+  F.onSnapshot(F.query(u("energiaHist"), F.orderBy("t", "desc"), F.limit(48)), s => { dados.horas = s.docs.map(d => ({ id: d.id, ...d.data(), ini: undefined })); mandar(); }, () => {});
 }
 
 async function ler(F, db, uid) {
@@ -296,6 +297,44 @@ function modoFilmes(F, db, u) {
   });
 }
 
+// ---------- Dados do Jarvis no Início (metas, datas importantes, agenda do Google, cotações e as notas/tarefas) ----------
+// Ficam em users/{uid}/config/* do Meu Financeiro. As notas são o mesmo documento do bloco de notas do botão flutuante.
+const DOCS_J = { metas: "jarvisMetas", datas: "jarvisDatas", agenda: "jarvisAgenda", cotacoes: "jarvisCotacoes", notas: "notas" };
+const MOEDAS = ["USD", "EUR", "GBP", "ARS", "CAD", "JPY", "CNY", "CHF", "BTC", "ETH"];
+function limparJ(doc, d) {
+  const n = v => { const x = Math.round(Number(v) * 100) / 100; return isFinite(x) && x >= 0 ? x : 0; };
+  if (doc === "metas") return { gastoMax: n(d.gastoMax), guardar: n(d.guardar), treinos: Math.min(31, Math.round(n(d.treinos))), aguaDias: Math.min(31, Math.round(n(d.aguaDias))), ts: Date.now() };
+  if (doc === "datas") {
+    const itens = (Array.isArray(d.itens) ? d.itens : []).slice(0, 400).map(x => ({
+      id: txt(x.id, 30) || Math.random().toString(36).slice(2, 10), nome: txt(x.nome, 80), data: /^\d{4}-\d{2}-\d{2}$/.test(x.data || "") ? x.data : "",
+      lista: x.lista === "dilcar" ? "dilcar" : "pessoal", tipo: ["aniversario", "data", "evento"].includes(x.tipo) ? x.tipo : "data", anual: !!x.anual, semAno: !!x.semAno }))
+      .filter(x => x.nome && x.data);
+    return { itens, ts: Date.now() };
+  }
+  if (doc === "agenda") {
+    const url = String(d.url || "").trim();
+    if (url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error("link inválido");
+    return { url, chave: txt(d.chave, 64), dilcar: txt(d.dilcar, 80), ocultas: (Array.isArray(d.ocultas) ? d.ocultas : []).slice(0, 40).map(x => txt(x, 80)), ts: Date.now() };
+  }
+  if (doc === "cotacoes") return { moedas: (Array.isArray(d.moedas) ? d.moedas : []).filter(m => MOEDAS.includes(m)).slice(0, 6), ts: Date.now() };
+  if (doc === "notas") return { texto: String(d.texto ?? "").slice(0, 50000), ts: Number(d.ts) || Date.now() };
+  throw new Error("documento inválido");
+}
+function modoJarvis(F, db, u) {
+  const docs = {}, ref = k => F.doc(db, "users", u.uid, "config", DOCS_J[k]);
+  const mandar = () => enviar({ estado: "ok", docs, pronto: Object.keys(docs).length === Object.keys(DOCS_J).length });
+  for (const k of Object.keys(DOCS_J)) F.onSnapshot(ref(k), s => { docs[k] = s.exists() ? s.data() : null; mandar(); }, e => enviar({ estado: "erro", erro: e.code || e.message }));
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisDoc) return;
+    const { req, doc, dados } = e.data.jarvisDoc;
+    try {
+      if (!DOCS_J[doc]) throw new Error("documento inválido");
+      await F.setDoc(ref(doc), limparJ(doc, dados || {}));
+      enviar({ estado: "salvo", req });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 function modoLancar(F, db, u) {
   const mandarOpcoes = () => opcoes(F, db, u.uid).then(o => enviar({ estado: "ok", opcoes: o }), e => enviar({ estado: "erro", erro: e.code || e.message }));
   mandarOpcoes();
@@ -329,6 +368,7 @@ function modoLancar(F, db, u) {
       if (modo === "lancar") return modoLancar(F, db, u);
       if (modo === "saude" && p === "financas") return modoSaude(F, db, u);
       if (modo === "filmes" && p === "financas") return modoFilmes(F, db, u);
+      if (modo === "jarvis" && p === "financas") return modoJarvis(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });
