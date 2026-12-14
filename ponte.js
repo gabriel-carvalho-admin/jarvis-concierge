@@ -231,9 +231,9 @@ async function gravar(F, db, u, { destino, tipo, d }) {
         itens: [{ nome: desc, qtd, unidade, modo: modoI, total: valor }], criado });
       b.set(F.doc(db, "catalogo", "vendas"), { itens: { [k]: { nome: desc, unidade, modo: modoI, qtd, total: valor, preco, dia: data, vezes: F.increment(1), ...(cliente ? { ultimoCliente: cliente } : {}) } } }, { merge: true });
     } else {
-      const cat = txt(d.categoria, 60) || "Outros", sub = txt(d.subcategoria, 60) || "Diversos", loja = txt(d.loja) || "Avulsa", marca = txt(d.marca, 60);
+      const cat = txt(d.categoria, 60) || "Outros", sub = txt(d.subcategoria, 60) || "Diversos", loja = ["Atacadão", "Mix Mateus", "Carvalho", "Ceasa"].includes(d.loja) ? d.loja : "Avulsa", marca = txt(d.marca, 60);
       const emb = modoI === "emb" ? { conteudo, ...(d.embalagem ? { embalagem: txt(d.embalagem, 20) } : {}) } : { conteudo: null };
-      b.set(F.doc(F.collection(db, "compras")), { dia: data, tipo: "avulsa", loja, pagamento: pag, obs: "Lançado pelo Jarvis", total: valor,
+      b.set(F.doc(F.collection(db, "compras")), { dia: data, tipo: loja === "Avulsa" ? "avulsa" : "loja", loja, pagamento: pag, obs: "Lançado pelo Jarvis", total: valor,
         itens: [{ nome: desc, categoria: cat, subcategoria: sub, marca, qtd, unidade, modo: modoI, ...emb, total: valor }], criado });
       b.set(F.doc(db, "catalogo", "itens"), { itens: { [k]: { nome: desc, categoria: cat, subcategoria: sub, ...(marca ? { marca } : {}), unidade, modo: modoI, ...emb,
         qtd, total: valor, preco, loja, dia: data, vezes: F.increment(1) } } }, { merge: true });
