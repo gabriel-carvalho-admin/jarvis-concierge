@@ -15,6 +15,7 @@ export function aplicar() {
   const ocultos = new Set(ler("jarvis.iniOcultos", []));
   let css = $("#cfg-ocultos"); if (!css) { css = document.createElement("style"); css.id = "cfg-ocultos"; document.head.append(css); }
   css.textContent = [...ocultos].map(id => `#${id}`).join(",") + (ocultos.size ? "{display:none!important}" : "");
+  dispatchEvent(new Event("jarvis:grade")); // a grade de 12 colunas refaz as linhas sem os cards escondidos
 }
 
 const sw = (nome, on, rot, sub = "") => `<label class="cfg-sw"><span class="cfg-tx"><b>${rot}</b>${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-cfg="${nome}"${on ? " checked" : ""}><i aria-hidden="true"></i></label>`;
@@ -22,32 +23,32 @@ const sw = (nome, on, rot, sub = "") => `<label class="cfg-sw"><span class="cfg-
 export function mostrar(versao) {
   const c = $("#aba-config"); if (!c) return;
   const ocultos = new Set(ler("jarvis.iniOcultos", [])), local = ler("jarvis.local", null);
-  c.innerHTML = `<div class="cfg">
+  c.innerHTML = `<div class="cfg g12" data-grade="linhas">
     <h2 class="cfg-tit">⚙️ Configuração</h2>
     <section class="cfg-card" id="cfg-conta">${htmlConta()}</section>
-    <section class="cfg-card"><h3>Aparência</h3>
+    <section class="cfg-card cfg-aparencia"><h3>Aparência</h3>
       ${sw("anim", ler("jarvis.anim", true) !== false, "Animações", "Cards entrando, números contando e gráficos crescendo, como no Meu Financeiro")}
     </section>
-    <section class="cfg-card"><h3>Cards do Início</h3><p class="cfg-dica">Escolha o que aparece na tela inicial.</p>
+    <section class="cfg-card cfg-cards"><h3>Cards do Início</h3><p class="cfg-dica">Escolha o que aparece na tela inicial.</p>
       <div class="cfg-grade">${CARDS.map(([id, n]) => sw("card:" + id, !ocultos.has(id), n)).join("")}</div>
     </section>
-    <section class="cfg-card"><h3>Previsão do tempo</h3>
+    <section class="cfg-card cfg-tempo"><h3>Previsão do tempo</h3>
       <div class="cfg-linha"><span class="cfg-tx"><b>Local</b><small>${local ? esc(local.nome || "Personalizado") + (local.fixo ? " (fixo)" : local.nome === "Teresina" ? " (pela sua localização)" : "") : "Automático (pede a localização; sem permissão usa Teresina)"}</small></span>
         <span class="cfg-bts"><button type="button" class="cfg-bt" data-acao="local-gps">📍 Usar minha localização</button><button type="button" class="cfg-bt" data-acao="local-the">Teresina</button></span></div>
     </section>
-    <section class="cfg-card"><h3>Agenda do Google</h3>
+    <section class="cfg-card cfg-agenda"><h3>Agenda do Google</h3>
       <div class="cfg-linha"><span class="cfg-tx"><b>Compromissos do Google na agenda do Jarvis</b><small>Lidos por um script na sua conta Google. Aparecem na Agenda da semana, no Calendário e nas Datas importantes.</small></span><button type="button" class="cfg-bt" data-acao="google">📅 Ligar / ajustar</button></div>
     </section>
-    <section class="cfg-card"><h3>Saúde</h3>
+    <section class="cfg-card cfg-saude"><h3>Saúde</h3>
       <div class="cfg-linha"><span class="cfg-tx"><b>Perfil</b><small>Altura, meta de peso, sexo e nascimento (fica na conta do Meu Financeiro)</small></span><button type="button" class="cfg-bt" data-acao="perfil">Editar</button></div>
     </section>
-    <section class="cfg-card"><h3>Contas dos painéis</h3><p class="cfg-dica">Cada painel tem login próprio (o Meu Financeiro é a mesma conta lá de cima). Abra um para entrar ou trocar de conta neste aparelho.</p>
-      <div class="cfg-contas">${[["financeiro", "💰", "Meu Financeiro"], ["dilcar-sistema", "🎉", "Dilcar Eventos (sistema)"], ["sv-painel", "🥤", "Suco Verde"], ["fr-financeiro", "🍎", "Frutaí"]].map(([id, ic, n]) => `<a class="cfg-conta" href="#/p/${id}"><span>${ic}</span>${n}<i>›</i></a>`).join("")}</div>
-    </section>
-    <section class="cfg-card"><h3>Aplicativo</h3>
+    <section class="cfg-card cfg-app"><h3>Aplicativo</h3>
       <div class="cfg-linha"><span class="cfg-tx"><b>Versão</b><small>Jarvis Concierge v${esc(versao)}</small></span><button type="button" class="cfg-bt" data-acao="atualizar">↻ Buscar atualização</button></div>
       <div class="cfg-linha"><span class="cfg-tx"><b>Limpar preferências deste aparelho</b><small>Volta cards, favoritos da casa, local e escolhas do lançamento rápido ao padrão. Seus dados nos painéis não são apagados.</small></span><button type="button" class="cfg-bt cfg-perigo" data-acao="limpar">Limpar</button></div>
       <p class="cfg-msg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="cfg-card cfg-paineis"><h3>Contas dos painéis</h3><p class="cfg-dica">Cada painel tem login próprio (o Meu Financeiro é a mesma conta lá de cima). Abra um para entrar ou trocar de conta neste aparelho.</p>
+      <div class="cfg-contas">${[["financeiro", "💰", "Meu Financeiro"], ["dilcar-sistema", "🎉", "Dilcar Eventos (sistema)"], ["sv-painel", "🥤", "Suco Verde"], ["fr-financeiro", "🍎", "Frutaí"]].map(([id, ic, n]) => `<a class="cfg-conta" href="#/p/${id}"><span>${ic}</span>${n}<i>›</i></a>`).join("")}</div>
     </section>
   </div>`;
 }

@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.17.0";
+const VERSAO = "1.18.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -68,7 +68,7 @@ function desenharAreas() {
     const lista = filtrar(a); total += lista.length; if (!lista.length) return null;
     return el("section", { class: "secao" },
       el("h2", {}, "Pessoal"),
-      el("div", { class: "pessoal-grade", style: `--c:${a.cor}` }, ...lista.map(s => botao(s, "atalho atalho-grande"))));
+      el("div", { class: "pessoal-grade g12", "data-grade": "linhas", style: `--c:${a.cor}` }, ...lista.map(s => botao(s, "atalho atalho-grande"))));
   }).filter(Boolean);
 
   // Empresas: um card por empresa, lado a lado
@@ -84,7 +84,7 @@ function desenharAreas() {
 
   $("#areas").replaceChildren(...pessoais, ...(empresas.length ? [el("section", { class: "secao" },
     el("div", { class: "secao-cab" }, el("h2", {}, "Empresas"), el("small", { class: "dica-deslize" }, "deslize para o lado ›")),
-    el("div", { class: "empresas" }, ...empresas))] : []));
+    el("div", { class: "empresas g12", "data-grade": "colunas" }, ...empresas))] : []));
   $("#vazio").hidden = total > 0;
   desenharRecentes();
 }

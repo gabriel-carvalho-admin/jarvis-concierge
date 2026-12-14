@@ -126,8 +126,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 /* ---------- Relatórios ---------- */
 .rel-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:var(--mut);font-size:13px}
 .rel-topo button{background:var(--card);border:1px solid var(--linha);border-radius:10px;padding:7px 12px;cursor:pointer;font-size:13px}
-.rel-lista{display:grid;gap:14px}
-@media (min-width:900px){.rel-lista{grid-template-columns:1fr 1fr}#rel-geral{grid-column:1/-1}}
+.rel-lista>.rel{--col:6}#rel-geral{--col:12}
 .rel{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:16px;border-top:3px solid var(--c);min-width:0}
 .rel-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
 .rel-cab h3{margin:0;font-size:18px}.rel-cab p{margin:2px 0 0;color:var(--mut);font-size:13px}
@@ -183,10 +182,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .fases{display:grid;gap:10px}
 .casa-rodape{text-align:center;margin-top:14px}
 .link{background:none;border:0;color:var(--acento);cursor:pointer;font-size:12.5px;padding:0;text-decoration:underline}
-#aba-casa .rel-lista{grid-template-columns:1fr}
-@media (min-width:900px){#aba-casa .rel-lista{grid-template-columns:1fr 1fr}#aba-casa .casa-vivo{grid-column:1/-1}}
+#casa-corpo .rel{--col:6}#casa-corpo .casa-vivo,#casa-aparelhos{--col:12}
 .casa-grupo{display:contents}
-#casa-aparelhos{grid-column:1/-1;min-width:0}
+#casa-aparelhos{min-width:0}
 .ap-busca{height:42px;margin-bottom:12px}
 .ap-grupo{border-top:1px solid var(--linha);padding:4px 0}
 .ap-grupo summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:10px 2px;font-weight:600;font-size:15px}
@@ -214,18 +212,37 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .ap-temp button{width:36px;height:36px;border-radius:50%;border:1px solid var(--linha);background:var(--card);font-size:20px;cursor:pointer}
 .ap-temp b{font-size:18px;font-variant-numeric:tabular-nums}
 
+/* ---------- Grade de 12 colunas (mesma regra do Meu Financeiro; o cálculo das linhas fica em grade.js) ---------- */
+.g12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:stretch;grid-auto-flow:row}
+.g12>*,.g12>.casa-grupo>*{grid-column:span var(--col,12);align-self:stretch;min-width:0;margin:0}
+.g12[data-grade="colunas"]{grid-auto-rows:8px;grid-auto-flow:row dense;row-gap:0;align-items:start}
+.g12[data-grade="colunas"]>*{align-self:start}
+@media (max-width:900px){
+  .g12{grid-template-columns:minmax(0,1fr)}
+  .g12>*,.g12>.casa-grupo>*{grid-column:1/-1!important}
+  .g12[data-grade="colunas"]{grid-auto-rows:auto;row-gap:12px;grid-auto-flow:row}
+  .g12[data-grade="colunas"]>*{grid-row-end:auto!important}
+}
+/* Card de resumo com gráfico na largura toda: números à esquerda (200–260px), gráfico ocupando o resto */
+@media (min-width:901px){
+  #rel-geral .rel-corpo,.casa-mes[data-span="12"] .rel-resumo{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:12px 28px;align-items:start}
+  #rel-geral .heroi{margin:0}
+  .casa-mes[data-span="12"] .rel-resumo-g h4{margin-top:0}
+}
+.rel-resumo-g .g-svg{width:100%;height:auto}
+
 /* ---------- Painéis: Pessoal e Empresas ---------- */
 .secao{margin-bottom:26px}
 .secao-cab{display:flex;align-items:baseline;justify-content:space-between}
 .dica-deslize{color:var(--mut);font-size:12px;display:none}
-.pessoal-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.pessoal-grade>*{--col:4}
 .atalho-grande{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px 18px;
   background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,var(--card)),var(--card))}
 .atalho-grande .em{font-size:30px}
 .atalho-grande .at-txt,.atalho-linha .at-txt{display:flex;flex-direction:column;min-width:0}
 .atalho-grande strong{font-size:17px}
 .atalho .at-txt{display:flex;flex-direction:column;gap:4px}
-.empresas{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
+.empresas>*{--col:4}
 .empresa{background:var(--card);border:1px solid var(--linha);border-top:3px solid var(--c);border-radius:18px;padding:14px;min-width:0}
 .empresa-cab{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .empresa-cab h3{margin:0;font-size:18px}.empresa-cab p{margin:0;color:var(--mut);font-size:13px}
@@ -250,7 +267,6 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
   .atalho-linha{padding:10px 8px;gap:8px}
   .atalho-linha small{display:none}
 }
-@media (min-width:1000px){.empresas{grid-template-columns:repeat(3,1fr)}}
 .empresa-logo{flex:none;width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center;overflow:hidden;padding:7px;
   box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent),0 4px 12px rgba(0,0,0,.25)}
 .empresa-logo img{width:100%;height:100%;object-fit:contain;display:block;image-rendering:auto}
@@ -333,11 +349,13 @@ html.lz-on{overflow:hidden}
 .lanc-mais{display:block;width:100%;background:transparent;border:0;border-top:1px solid var(--linha);color:var(--acento);font:inherit;font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}
 
 /* ---------- Aba Início ---------- */
-.ini{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"frase" "tempo" "imp" "contas" "empresas" "din" "agenda" "tarefas" "datas" "hab" "agua" "cal" "metas" "energia" "casa" "cotacoes" "veic" "filmes" "saude"}
-@media (min-width:900px){.ini{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"frase frase" "tempo cal" "imp cal" "contas empresas" "din agenda" "hab agenda" "casa agenda" "tarefas datas" "metas energia" "agua cotacoes" "veic veic" "filmes filmes" "saude saude";align-items:start}}
-#ini-contas{grid-area:contas}#ini-empresas{grid-area:empresas}#ini-metas{grid-area:metas}#ini-energia{grid-area:energia}#ini-tarefas{grid-area:tarefas}#ini-datas{grid-area:datas}#ini-agua{grid-area:agua}#ini-cotacoes{grid-area:cotacoes}
-.ini-frase{grid-area:frase}.ini-tempo{grid-area:tempo}#ini-importante{grid-area:imp}.ini-cal{grid-area:cal}.ini-saude{grid-area:saude}
-#ini-dinheiro{grid-area:din}#ini-agenda{grid-area:agenda}#ini-habitos{grid-area:hab}#ini-casa{grid-area:casa}#ini-veiculos{grid-area:veic}#ini-filmes{grid-area:filmes}
+/* Grade de 12 colunas: cards de 4 colunas (3 por linha), agrupados por altura parecida; os largos ocupam a linha toda */
+.ini>*{--col:4}
+#ini-frase,#ini-veiculos,#ini-filmes,#ini-saude{--col:12}
+#ini-empresas,#ini-dinheiro,#ini-datas,#ini-agua,#ini-casa,#ini-cotacoes{--col:6}
+/* card estreito (4 colunas): miolo se ajusta à largura do card */
+#ini-tempo,#ini-contas{container-type:inline-size}
+@container (max-width:400px){.tp-dia{grid-template-columns:repeat(2,1fr)!important}.ct-res b{font-size:13px!important}.ct-res>div{padding:8px!important}}
 .ini-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px;min-width:0}
 .ini-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .ini-cab h3{margin:0;font-size:15px;font-weight:700}
@@ -612,7 +630,7 @@ html.sem-anim *,html.sem-anim *::before,html.sem-anim *::after{animation:none!im
 /* ---------- Configuração ---------- */
 .abas-cfg{margin-top:auto;margin-bottom:6px}
 @media (max-width:720px){.abas-cfg{margin:0}}
-.cfg{max-width:760px;display:flex;flex-direction:column;gap:14px}
+.cfg>*{--col:12}.cfg #cfg-conta,.cfg .cfg-aparencia{--col:6}.cfg .cfg-tempo,.cfg .cfg-agenda{--col:6}.cfg .cfg-saude{--col:4}.cfg .cfg-app{--col:8}.cfg .cfg-paineis{--col:12}
 .cfg-tit{margin:4px 0 0;font-size:22px}
 .cfg-card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:14px 16px}
 .cfg-card h3{margin:0 0 8px;font-size:15px}
