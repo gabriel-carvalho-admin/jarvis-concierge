@@ -210,6 +210,7 @@ export async function atualizar() {
     cardBase("frutai", "🍊 Frutaí", "Hortifrúti · Ceasa", EMPRESA.frutai, "fr-financeiro") +
     cardBase("dilcar", "🎉 Dilcar Eventos", "Eventos lançados no Meu Financeiro", EMPRESA.dilcar, "dilcar-rapido") +
     cardBase("pessoal", "🧭 Pessoal", "Meu Financeiro", EMPRESA.pessoal, "financeiro");
+  window.jarvisGrade?.aplicar(raiz.querySelector(".rel-lista")); // larguras certas antes dos gráficos
   $("#rel-status").textContent = "Atualizando…";
   estado.sv = estado.fr = estado.dl = null;
   const tarefas = {

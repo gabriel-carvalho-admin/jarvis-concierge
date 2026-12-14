@@ -74,16 +74,18 @@ function desenhar() {
     <div class="g g-horas"></div>
   </article>
 ${cicloHtml()}
-  <article class="rel" style="--c:${COR.injeta}">
+  <article class="rel casa-mes" style="--c:${COR.injeta}">
     <header class="rel-cab"><div><h3>📅 Este mês</h3><p>Soma dos dias de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</p></div></header>
-    <div class="kpis">
+    <div class="rel-resumo"><div class="kpis">
       <div class="kpi"><span>☀️ Solar produziu</span><b>${kwh(tot("solar"))}</b></div>
       <div class="kpi"><span>🏠 Casa consumiu</span><b>${kwh(tot("casa"))}</b></div>
       <div class="kpi"><span>🔌 Comprado da rede</span><b>${kwh(tot("compra"))}</b></div>
       <div class="kpi"><span>↗️ Mandado pra rede</span><b>${kwh(tot("inj"))}</b></div>
     </div>
-    <h4>Por dia · últimos 30 dias</h4><div class="g g-dias"></div>
+    <div class="rel-resumo-g"><h4>Por dia · últimos 30 dias</h4><div class="g g-dias"></div></div></div>
   </article>`;
+  // acerta a grade de 12 colunas antes de desenhar os gráficos, para eles saírem na largura certa
+  window.jarvisGrade?.aplicar($("#casa-corpo"));
 
   const ser = [{ nome: "Solar", cor: COR.solar }, { nome: "Casa", cor: COR.casa }];
   const opc = { fmt: kwh, fmtEixo: kwhEixo, series: ser };
