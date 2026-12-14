@@ -20,6 +20,8 @@ const FR_CATS = {
   perda: ["Frutas", "Verduras", "Legumes", "Ovos e outros"]
 };
 const FR_FORMAS = [["dinheiro", "Dinheiro"], ["pix", "Pix"], ["debito", "Cartão débito"], ["credito", "Cartão crédito"], ["boleto", "Boleto / a prazo"]];
+// Mesmos locais de compra da tela Compras da Suco Verde
+const SV_LOJAS = ["Atacadão", "Mix Mateus", "Carvalho", "Ceasa", "Avulsa"];
 const SV_PAG = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"];
 // Campos do fechamento, na mesma ordem da tela Caixa da Suco Verde
 const SV_CX = [["dinheiro", "Dinheiro líquido", "O que ficou na gaveta"], ["compras", "Compras do dia", "Pagas com o dinheiro do caixa"], ["pix", "Pix", "Total recebido no Pix"], ["cartao", "Máquina de cartão", "Débito + crédito"]];
@@ -165,7 +167,7 @@ function desenhar(soOpcoes) {
         (tipo === "compra" ? campo("Categoria", `<select name="categoria">${opt([["", "Escolha…"], ...Object.keys(o.categorias || {}).map(c => [c, c])], "")}</select>`) +
           campo("Subcategoria", `<select name="subcategoria"><option value="">—</option></select>`) : "") +
         campo("Pagamento", `<select name="pagamento">${opt(pags.map(p => [p, p]), mem["svpag-" + tipo] || pags[0])}</select>`) +
-        (tipo === "compra" ? campo("Onde comprou (opcional)", `<input name="loja" autocomplete="off" placeholder="Avulsa">`) : campo("Cliente (opcional)", `<input name="cliente" autocomplete="off">`)) + dataC;
+        (tipo === "compra" ? campo("Onde comprou", `<select name="loja">${opt(SV_LOJAS.map(l => [l, l === "Avulsa" ? "Compra avulsa" : l]), SV_LOJAS.includes(mem.svloja) ? mem.svloja : SV_LOJAS[0])}</select>`) : campo("Cliente (opcional)", `<input name="cliente" autocomplete="off">`)) + dataC;
   } else {
     const forma = campo("Forma de pagamento", `<select name="forma">${opt(FR_FORMAS, mem["frforma-" + tipo] || (tipo === "despesa" ? "pix" : "dinheiro"))}</select>`);
     if (tipo === "venda") campos = forma + dataC + `<p class="lz-dica lz-largo">Soma ao total de vendas do dia nessa forma de pagamento, como no Financeiro do Frutaí.</p>`;
@@ -242,6 +244,7 @@ function aplicarSug(campo, x, silencioso) {
     if (destino.id === "pessoal") { setSel(f.categoriaId, x.cat); setSel(f.origem, x.orig); }
     if (destino.id === "dilcar" && f.grupo && x.grupo) f.grupo.value = x.grupo;
     if (destino.id === "frutai") { setSel(f.categoria, x.cat); setSel(f.forma, x.forma); }
+    if (destino.id === "sucoverde" && f.loja && x.loja) setSel(f.loja, x.loja);
     if (destino.id === "sucoverde" && f.categoria && x.cat) { setSel(f.categoria, x.cat); encherSubs(x.cat); setSel(f.subcategoria, x.sub); }
   }
   if (destino.id === "sucoverde" && f.unidade) { // unidade do item: un, kg, L ou a embalagem dele (ex.: pacote de 500 g)
@@ -379,6 +382,7 @@ form.addEventListener("submit", async e => {
     mem["cat-" + tipo] = d.categoriaId; mem["orig-" + tipo] = d.origem; mem.efetivada = !!d.efetivada; }
   if (destino.id === "dilcar") mem.projeto = d.projetoId;
   if (destino.id === "sucoverde" && d.pagamento) mem["svpag-" + tipo] = d.pagamento;
+  if (destino.id === "sucoverde" && d.loja) mem.svloja = d.loja;
   if (destino.id === "frutai") { if (d.forma) mem["frforma-" + tipo] = d.forma; if (d.categoria) mem["frcat-" + tipo] = d.categoria; }
   lembrar();
   const bts = form.querySelectorAll("button[type=submit]"); bts.forEach(b => (b.disabled = true));
