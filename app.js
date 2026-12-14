@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.20.0";
+const VERSAO = "1.20.1";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -156,10 +156,12 @@ function rota() {
   }
   $("#inicio").hidden = true;
   $("#visor").hidden = false;
+  document.body.classList.add("com-painel");
 }
 function fecharVisor() {
   $("#visor").hidden = true;
   $("#inicio").hidden = false;
+  document.body.classList.remove("com-painel");
   document.title = "Jarvis Concierge";
   desenharRecentes();
 }
