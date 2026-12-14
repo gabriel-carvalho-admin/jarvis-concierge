@@ -107,6 +107,17 @@ function escolher(id) {
 function guardarRascunho() {
   if (!form.elements.length) return;
   for (const k of ["valor", "descricao", "data"]) if (form.elements[k]) rascunho[k] = form.elements[k].value;
+  const extra = {};
+  for (const el of form.elements) if (el.name && !["valor", "descricao", "data", "outro"].includes(el.name) && el.type !== "checkbox") extra[el.name] = el.value;
+  rascunho.extra = { onde: destino.id + "|" + tipo, campos: extra };
+}
+function voltarRascunho() {
+  const x = rascunho.extra; if (!x || x.onde !== destino.id + "|" + tipo) return;
+  for (const [k, v] of Object.entries(x.campos)) {
+    const el = form.elements[k]; if (!el || el.type === "checkbox") continue;
+    if (el.tagName === "SELECT" ? [...el.options].some(o => o.value === v) : true) el.value = v;
+    if (k === "categoria" && form.elements.subcategoria) encherSubs(v);
+  }
 }
 
 function opt(lista, atual) { return lista.map(([v, n]) => `<option value="${esc(v)}"${v === atual ? " selected" : ""}>${esc(n)}</option>`).join(""); }
@@ -128,7 +139,7 @@ function desenhar(soOpcoes) {
   if (destino.id === "sucoverde" && tipo === "fechamento") return desenharFechamento(tipos, o, data, pt.estado === "carregando");
   const valor = campo("Valor (R$)", `<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(v)}" required>`, "lz-valor");
   const dataC = campo("Data", `<input name="data" type="date" value="${esc(data)}" required>`);
-  const descC = (rot, ph, req) => campo(rot, `<input name="descricao" autocomplete="off" placeholder="${ph}" value="${esc(desc)}"${req ? " required" : ""}>`, "lz-largo");
+  const descC = (rot, ph, req, nome = "descricao", val = desc) => campo(rot, `<input name="${nome}" autocomplete="off" placeholder="${ph}" value="${esc(val)}"${req ? " required" : ""}${sugDe(nome).length ? ` data-sug="${nome}" role="combobox" aria-autocomplete="list" aria-expanded="false"` : ""}>`, "lz-largo") + blocoSug(nome);
   let campos = "";
   if (destino.id === "pessoal") {
     const cats = (o.categorias || []).filter(c => c.tipo === tipo).map(c => [c.id, `${c.icone} ${c.nome}`]);
@@ -148,7 +159,11 @@ function desenhar(soOpcoes) {
     const pags = tipo === "compra" ? [...SV_PAG, "Boleto / a prazo"] : SV_PAG;
     campos = tipo === "retirada"
       ? descC("Motivo (opcional)", "Ex.: Pró-labore") + dataC
-      : descC(tipo === "venda" ? "O que vendeu" : "O que comprou", tipo === "venda" ? "Ex.: 2 sucos de laranja" : "Ex.: Copos descartáveis", true) +
+      : descC(tipo === "venda" ? "O que vendeu" : "O que comprou", tipo === "venda" ? "Ex.: Suco 500 ml" : "Ex.: Copos descartáveis", true) +
+        campo("Quantidade", `<span class="lz-qtd"><input name="qtd" inputmode="decimal" autocomplete="off" value="1"><select name="unidade" aria-label="Unidade">${opt([["un", "un"], ["kg", "kg"], ["L", "L"]], "un")}</select></span>
+          <input type="hidden" name="modo"><input type="hidden" name="conteudo"><input type="hidden" name="embalagem"><input type="hidden" name="marca">`) +
+        (tipo === "compra" ? campo("Categoria", `<select name="categoria">${opt([["", "Escolha…"], ...Object.keys(o.categorias || {}).map(c => [c, c])], "")}</select>`) +
+          campo("Subcategoria", `<select name="subcategoria"><option value="">—</option></select>`) : "") +
         campo("Pagamento", `<select name="pagamento">${opt(pags.map(p => [p, p]), mem["svpag-" + tipo] || pags[0])}</select>`) +
         (tipo === "compra" ? campo("Onde comprou (opcional)", `<input name="loja" autocomplete="off" placeholder="Avulsa">`) : campo("Cliente (opcional)", `<input name="cliente" autocomplete="off">`)) + dataC;
   } else {
@@ -157,7 +172,8 @@ function desenhar(soOpcoes) {
     else {
       const extras = Array.isArray(o.extras?.[tipo]) ? o.extras[tipo] : [];
       const cats = [...FR_CATS[tipo], ...extras.filter(c => typeof c === "string" && c)];
-      campos = campo("Categoria", `<select name="categoria">${opt(cats.map(c => [c, c]), mem["frcat-" + tipo] || cats[0])}</select>`) +
+      campos = (tipo === "compra" ? descC("Produto (opcional)", "Ex.: Laranja, 20 caixas", false, "produto", r.extra?.onde === "frutai|compra" ? r.extra.campos.produto || "" : "") : "") +
+        campo("Categoria", `<select name="categoria">${opt(cats.map(c => [c, c]), mem["frcat-" + tipo] || cats[0])}</select>`) +
         (tipo !== "perda" ? forma : "") + descC("Descrição", tipo === "perda" ? "Ex.: Mamão amassado" : "Ex.: Laranja e manga") + dataC;
     }
   }
@@ -167,9 +183,128 @@ function desenhar(soOpcoes) {
     <p class="lz-msg" role="status" aria-live="polite"></p>
     <div class="lz-acoes"><button type="submit" name="outro" value="1" class="lz-sec"${carregando ? " disabled" : ""}>Salvar e lançar outro</button>
       <button type="submit" class="lz-pri"${carregando ? " disabled" : ""}>Salvar</button></div>`;
+  if (form.elements.subcategoria) encherSubs(form.elements.categoria.value);
+  form.querySelectorAll("[data-sug]").forEach(i => { const x = acharSug(i.dataset.sug, i.value); if (x) aplicarSug(i.dataset.sug, x, true); else if (!i.value) mostrarSug(i); });
+  voltarRascunho();
   const vi = form.elements.valor;
   if (soOpcoes && document.activeElement === document.body) vi?.focus();
 }
+
+// ---------- Sugestões: o que já foi comprado/lançado, com a categoria e o preço da última vez ----------
+const normT = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const fmtN = n => (+n).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+function sugDe(campo) {
+  const o = pontes[destino.ponte]?.opcoes || {};
+  let l = [];
+  if (destino.id === "pessoal") l = (o.histPessoal || []).filter(x => x.tipo === tipo);
+  else if (destino.id === "dilcar") l = (o.histDilcar || []).filter(x => x.tipo === tipo);
+  else if (destino.id === "sucoverde") l = (tipo === "compra" ? o.itensCompra : tipo === "venda" ? o.itensVenda : []) || [];
+  else if (destino.id === "frutai") l = campo === "produto" ? o.produtos || [] : (o.histDesc || []).filter(x => x.tipo === tipo);
+  return campo === "descricao" || campo === "produto" ? l : [];
+}
+const acharSug = (campo, v) => { const n = normT(v); return n ? sugDe(campo).find(x => normT(x.n) === n) : null; };
+function buscarSug(campo, q) {
+  const n = normT(q), l = sugDe(campo);
+  if (!n) return [...l].sort((a, b) => (b.vezes || 0) - (a.vezes || 0) || (b.dia || "").localeCompare(a.dia || "")).filter(x => x.vezes).slice(0, 6);
+  const ws = n.split(" ");
+  return l.map(x => { const t = normT(x.n); const p = t.startsWith(n) ? 3 : ws.every(w => t.includes(w)) ? 1 : -1; return [x, p < 0 ? -1 : p * 1e4 + (x.vezes || 0)]; })
+    .filter(x => x[1] >= 0).sort((a, b) => b[1] - a[1]).slice(0, 7).map(x => x[0]);
+}
+const qtdTxt = x => x.modo === "emb" && x.conteudo ? `${fmtN(x.qtd)} × ${fmtN(x.conteudo)} ${x.unidade}` : `${fmtN(x.qtd)} ${x.unidade || "un"}`;
+function detalheSug(x) {
+  const o = pontes[destino.ponte]?.opcoes || {}, quando = x.dia ? " · " + dataBR(x.dia) : "";
+  if (destino.id === "sucoverde" && tipo === "compra") return x.valor ? `${qtdTxt(x)} por ${brl(x.valor)}${x.loja ? " · " + x.loja : ""}${quando}` : [x.cat, x.sub].filter(Boolean).join(" › ");
+  if (destino.id === "sucoverde") return x.preco ? `${brl(x.preco)} cada${quando}` : x.precoMenu ? `Cardápio: ${brl(x.precoMenu)}` : "";
+  const cat = destino.id === "pessoal" ? (o.categorias || []).find(c => c.id === x.cat) : null;
+  return [cat ? `${cat.icone} ${cat.nome}` : x.cat || x.grupo, x.valor ? brl(x.valor) + quando : ""].filter(Boolean).join(" · ");
+}
+function blocoSug(campo) {
+  if (!sugDe(campo).length) return "";
+  return `<ul class="lz-sug lz-largo" data-lista="${campo}" role="listbox" hidden></ul>
+    <div class="lz-chips lz-largo" data-chips="${campo}"></div>
+    <div class="lz-ult lz-largo" data-ult="${campo}" hidden></div>`;
+}
+function mostrarSug(input) {
+  const campo = input.dataset.sug, ul = form.querySelector(`[data-lista="${campo}"]`), chips = form.querySelector(`[data-chips="${campo}"]`); if (!ul) return;
+  const q = input.value.trim(), l = buscarSug(campo, q), exato = l.length && normT(l[0].n) === normT(q);
+  // vazio: atalhos com os mais usados; digitando: lista com o que combina
+  chips.innerHTML = !q && l.length ? `<span>Mais usados:</span>` + l.map((x, i) => `<button type="button" data-pega="${i}">${esc(x.n)}</button>`).join("") : "";
+  chips._l = l;
+  const lista = q && !(exato && l.length === 1) ? l : [];
+  ul.innerHTML = lista.map((x, i) => `<li role="option" data-pega="${i}"><b>${esc(x.n)}</b><small>${esc(detalheSug(x))}</small></li>`).join("");
+  ul._l = lista; ul.hidden = !lista.length; input.setAttribute("aria-expanded", !ul.hidden);
+}
+// Preenche os outros campos com o que foi usado da última vez (categoria, conta, unidade…)
+function aplicarSug(campo, x, silencioso) {
+  const f = form.elements, ult = form.querySelector(`[data-ult="${campo}"]`);
+  const setSel = (el, v) => { if (el && v != null && [...el.options].some(o => o.value === v)) el.value = v; };
+  if (!silencioso) {
+    if (destino.id === "pessoal") { setSel(f.categoriaId, x.cat); setSel(f.origem, x.orig); }
+    if (destino.id === "dilcar" && f.grupo && x.grupo) f.grupo.value = x.grupo;
+    if (destino.id === "frutai") { setSel(f.categoria, x.cat); setSel(f.forma, x.forma); }
+    if (destino.id === "sucoverde" && f.categoria && x.cat) { setSel(f.categoria, x.cat); encherSubs(x.cat); setSel(f.subcategoria, x.sub); }
+  }
+  if (destino.id === "sucoverde" && f.unidade) { // unidade do item: un, kg, L ou a embalagem dele (ex.: pacote de 500 g)
+    const un = f.unidade; un.querySelector("[value=emb]")?.remove();
+    if (x.modo === "emb" && x.conteudo) {
+      const op = new Option(`${x.embalagem || "pacote"} de ${fmtN(x.conteudo)} ${x.unidade}`, "emb"); op.dataset.un = x.unidade; un.add(op);
+      f.conteudo.value = x.conteudo; f.embalagem.value = x.embalagem || "";
+    }
+    un.closest(".lz-campo").classList.toggle("lz-largo", !!(x.modo === "emb" && x.conteudo));
+    if (!silencioso) un.value = x.modo === "emb" && x.conteudo ? "emb" : x.modo === "peso" || x.unidade === "kg" ? "kg" : x.modo === "litro" || x.unidade === "L" ? "L" : "un";
+    if (f.marca) f.marca.value = x.marca || "";
+  }
+  if (!ult) return;
+  const preco = destino.id === "sucoverde" ? x.preco || x.precoMenu || 0 : 0;
+  const txtUlt = destino.id === "sucoverde" && tipo === "compra" && x.valor ? `Última compra: <b>${esc(qtdTxt(x))}</b> por <b>${brl(x.valor)}</b>${x.loja ? " no " + esc(x.loja) : ""}${x.dia ? " em " + dataBR(x.dia) : ""}`
+    : destino.id === "sucoverde" && x.preco ? `Última venda: <b>${brl(x.preco)}</b> cada${x.dia ? " em " + dataBR(x.dia) : ""}`
+    : destino.id === "sucoverde" && x.precoMenu ? `Preço no cardápio: <b>${brl(x.precoMenu)}</b>`
+    : x.valor ? `Última vez: <b>${brl(x.valor)}</b>${x.dia ? " em " + dataBR(x.dia) : ""}${x.vezes > 1 ? ` · ${x.vezes} lançamentos` : ""}` : "";
+  ult.innerHTML = txtUlt ? `<span>${txtUlt}</span>${preco || x.valor ? `<button type="button" data-usar="${preco || x.valor}" data-cada="${preco ? 1 : 0}">${preco ? "Usar esse preço" : "Usar " + brl(x.valor)}</button>` : ""}` : "";
+  ult.hidden = !txtUlt;
+}
+function encherSubs(cat) {
+  const s = form.elements.subcategoria; if (!s) return;
+  const subs = (pontes[destino.ponte]?.opcoes?.categorias || {})[cat] || [];
+  s.innerHTML = `<option value="">${cat ? "Escolha…" : "—"}</option>` + opt(subs.map(x => [x, x]), subs.length === 1 ? subs[0] : "");
+  s.disabled = !cat;
+}
+function usarPreco(b) {
+  const f = form.elements, q = b.dataset.cada === "1" ? lerValor(f.qtd?.value || "1") || 1 : 1;
+  f.valor.value = fmtV(Math.round(+b.dataset.usar * q * 100) / 100); f.valor.dataset.auto = b.dataset.usar + "|" + b.dataset.cada;
+}
+form.addEventListener("input", e => {
+  const i = e.target;
+  if (i.dataset.sug) { mostrarSug(i); const ult = form.querySelector(`[data-ult="${i.dataset.sug}"]`);
+    if (!acharSug(i.dataset.sug, i.value)) { if (ult) ult.hidden = true; const un = form.elements.unidade; if (un?.querySelector("[value=emb]")) { if (un.value === "emb") un.value = "un"; un.querySelector("[value=emb]").remove(); un.closest(".lz-campo").classList.remove("lz-largo"); } } }
+  if (i.name === "valor") delete i.dataset.auto;
+  if (i.name === "qtd" && form.elements.valor.dataset.auto) { const [p, c] = form.elements.valor.dataset.auto.split("|"); if (c === "1") usarPreco({ dataset: { usar: p, cada: c } }); }
+});
+form.addEventListener("focusin", e => { if (e.target.dataset?.sug) mostrarSug(e.target); });
+form.addEventListener("focusout", e => { const i = e.target; if (!i.dataset?.sug) return;
+  setTimeout(() => { const ul = form.querySelector(`[data-lista="${i.dataset.sug}"]`); if (ul && !ul.contains(document.activeElement)) { ul.hidden = true; i.setAttribute("aria-expanded", "false"); } }, 150);
+  const x = acharSug(i.dataset.sug, i.value); if (x && !i._aplicado) aplicarSug(i.dataset.sug, x); });
+form.addEventListener("keydown", e => {
+  const i = e.target; if (!i.dataset?.sug) return;
+  const ul = form.querySelector(`[data-lista="${i.dataset.sug}"]`); if (!ul || ul.hidden) return;
+  const lis = [...ul.children], at = lis.findIndex(l => l.getAttribute("aria-selected") === "true");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = (at + (e.key === "ArrowDown" ? 1 : lis.length - 1) + (at < 0 && e.key === "ArrowUp" ? 1 : 0)) % lis.length; lis.forEach((l, k) => l.setAttribute("aria-selected", k === n)); }
+  else if (e.key === "Enter" && at >= 0) { e.preventDefault(); pegar(i, ul._l[at]); }
+  else if (e.key === "Escape") { e.stopPropagation(); ul.hidden = true; }
+});
+function pegar(input, x) {
+  input.value = x.n; input._aplicado = true; aplicarSug(input.dataset.sug, x);
+  form.querySelector(`[data-lista="${input.dataset.sug}"]`).hidden = true; input.setAttribute("aria-expanded", "false");
+  form.querySelector(`[data-chips="${input.dataset.sug}"]`).innerHTML = "";
+  setTimeout(() => { input._aplicado = false; }, 300);
+  const prox = form.elements.qtd || form.elements.valor; prox?.focus(); prox?.select?.();
+}
+form.addEventListener("pointerdown", e => { if (e.target.closest(".lz-sug li")) e.preventDefault(); }); // não perde o foco antes do toque
+form.addEventListener("click", e => {
+  const pg = e.target.closest("[data-pega]");
+  if (pg) { const box = pg.closest("[data-lista],[data-chips]"), campo = box.dataset.lista || box.dataset.chips; pegar(form.elements[campo], box._l[+pg.dataset.pega]); return; }
+  const u = e.target.closest("[data-usar]"); if (u) usarPreco(u);
+});
 
 // Fechamento do dia (Suco Verde): vários valores; se o dia já tem fechamento, ele vem preenchido para corrigir
 function desenharFechamento(tipos, o, data, carregando) {
@@ -198,6 +333,7 @@ function somarFechamento() {
 }
 form.addEventListener("input", e => { if (e.target.closest(".lz-cx")) somarFechamento(); });
 form.addEventListener("change", e => {
+  if (e.target.name === "categoria" && form.elements.subcategoria) { encherSubs(e.target.value); form.elements.subcategoria.focus(); }
   if (e.target.name === "data" && destino.id === "sucoverde" && tipo === "fechamento") { rascunho.data = e.target.value; desenhar(); }
 });
 
@@ -231,6 +367,14 @@ form.addEventListener("submit", async e => {
   if (destino.id === "pessoal" && !d.origem) { msg("Cadastre uma conta no Meu Financeiro primeiro.", true); return; }
   if (destino.id === "dilcar" && !d.projetoId) { msg("Cadastre um evento no Meu Financeiro primeiro.", true); return; }
   d.valor = valor;
+  if (destino.id === "sucoverde" && f.qtd) {
+    const q = lerValor(d.qtd || "1");
+    if (!(q > 0)) { msg("Informe a quantidade, como 1 ou 2,5.", true); f.qtd.focus(); return; }
+    d.qtd = q;
+    if (d.unidade === "emb") { d.modo = "emb"; d.unidade = f.unidade.selectedOptions[0].dataset.un || "un"; }
+    else { d.modo = { kg: "peso", L: "litro" }[d.unidade] || "unid"; d.conteudo = ""; d.embalagem = ""; }
+  }
+  if (destino.id === "sucoverde" && tipo === "compra" && !d.categoria) { msg("Escolha a categoria do item.", true); f.categoria.focus(); return; }
   if (destino.id === "pessoal") { d.categoriaNome = f.categoriaId.selectedOptions[0]?.textContent.replace(/^\S+\s/, "") || ""; if (!d.categoriaId) d.categoriaNome = "";
     mem["cat-" + tipo] = d.categoriaId; mem["orig-" + tipo] = d.origem; mem.efetivada = !!d.efetivada; }
   if (destino.id === "dilcar") mem.projeto = d.projetoId;
@@ -243,7 +387,7 @@ form.addEventListener("submit", async e => {
   bts.forEach(b => (b.disabled = false));
   if (r.estado !== "salvo") { msg("Não salvou: " + (r.erro === "permission-denied" ? "o painel recusou (confira o login)." : r.erro), true); return; }
   const nomeTipo = destino.tipos.find(t => t[0] === tipo)[1];
-  registrar({ destino: destino.id, tipo: nomeTipo, valor, descricao: d.descricao || d.categoria || d.grupo || "", data: d.data });
+  registrar({ destino: destino.id, tipo: nomeTipo, valor, descricao: d.descricao || d.produto || d.categoria || d.grupo || "", data: d.data });
   const ok = `Salvo no ${destino.nome}: ${nomeTipo.toLowerCase()} de ${brl(valor)}.`;
   rascunho = { data: d.data };
   if (outro) { desenhar(); msg(ok); form.elements.valor?.focus(); }

@@ -349,6 +349,20 @@ html.lz-on{overflow:hidden}
 .lz-cx input.ruim{color:#ff8a7a}
 .lz-sub{margin:4px 0 -2px;font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 @media (max-width:560px){.lz-tipos button{font-size:12.5px;padding:7px 8px}}
+/* Sugestões do lançamento rápido: o que já foi comprado/lançado */
+.lz-qtd{display:flex;gap:6px}.lz-qtd input{flex:1 1 60px}.lz-qtd select{flex:0 1 auto;width:auto;max-width:62%}
+.lz-sug{list-style:none;margin:-6px 0 0;padding:4px;border:1px solid var(--c);border-radius:12px;background:var(--bg2);max-height:236px;overflow:auto}
+.lz-sug[hidden]{display:none}
+.lz-sug li{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.lz-sug li b{font-size:14.5px;font-weight:600}.lz-sug li small{font-size:12px;color:var(--mut)}
+.lz-sug li:hover,.lz-sug li[aria-selected=true]{background:color-mix(in srgb,var(--c) 18%,transparent)}
+.lz-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:-4px}.lz-chips:empty{display:none}
+.lz-chips span{font-size:12px;color:var(--mut);font-weight:600}
+.lz-chips button{border:1px solid var(--linha);background:transparent;color:var(--txt);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+.lz-chips button:hover{border-color:var(--c)}
+.lz-ult{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:-4px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--c) 10%,var(--bg2));font-size:13px;color:var(--mut)}
+.lz-ult[hidden]{display:none}.lz-ult b{color:var(--txt)}
+.lz-ult button{border:0;background:var(--c);color:#0b1020;font:inherit;font-size:12.5px;font-weight:700;border-radius:999px;padding:6px 12px;cursor:pointer}
 
 /* ---------- Últimos lançamentos rápidos (aba Painéis) ---------- */
 .lanc-novo{background:transparent;border:1px solid var(--linha);color:var(--acento);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -881,3 +895,4 @@ html.sem-anim *,html.sem-anim *::before,html.sem-anim *::after{animation:none!im
   .ini-card,.cfg-card{padding:13px 14px;border-radius:16px}
   .rel,.empresa{padding:14px;border-radius:16px}
 }
+.lz-campo .lz-qtd{font-size:inherit;color:inherit;font-weight:inherit}
