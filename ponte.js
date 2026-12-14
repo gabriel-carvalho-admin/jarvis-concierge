@@ -103,27 +103,78 @@ const num = v => Math.round(Number(v) * 100) / 100;
 const txt = (v, n = 120) => String(v ?? "").trim().slice(0, n);
 const diaOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
+// Chave do item igual à das telas da Suco Verde (catalogo/itens e catalogo/vendas)
+const normT = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const chaveItem = s => normT(s).replace(/[^a-z0-9 ]/g, "").replace(/ /g, "_").slice(0, 80) || "item";
+// Mesmos dados de partida das telas Compras e Vendas da Suco Verde (itens sugeridos, categorias e cardápio padrão)
+const SV_SEED = [["Pão francês","kg","Alimentos","Pães e massas"],["Pão de forma","un","Alimentos","Pães e massas"],["Queijo mussarela","kg","Alimentos","Laticínios e frios"],["Queijo coalho","kg","Alimentos","Laticínios e frios"],["Presunto","kg","Alimentos","Laticínios e frios"],["Requeijão","g","Alimentos","Laticínios e frios"],["Manteiga","g","Alimentos","Laticínios e frios"],["Margarina","g","Alimentos","Laticínios e frios"],["Carne de sol","kg","Alimentos","Carnes e ovos"],["Frango (peito)","kg","Alimentos","Carnes e ovos"],["Ovos","un","Alimentos","Carnes e ovos"],["Flocão de milho (cuscuz)","g","Alimentos","Mercearia"],["Goma de tapioca","kg","Alimentos","Mercearia"],["Massa de pizza","un","Alimentos","Pães e massas"],["Molho de tomate","g","Alimentos","Mercearia"],["Orégano","g","Alimentos","Mercearia"],["Salgados congelados","un","Alimentos","Congelados"],["Leite integral","L","Bebidas","Café e leite"],["Leite em pó","g","Bebidas","Café e leite"],["Café em pó","g","Bebidas","Café e leite"],["Açúcar","kg","Alimentos","Mercearia"],["Adoçante","ml","Alimentos","Mercearia"],["Sal","kg","Alimentos","Mercearia"],["Óleo de soja","ml","Alimentos","Mercearia"],["Polpa de acerola","g","Alimentos","Frutas e polpas"],["Polpa de cajá","g","Alimentos","Frutas e polpas"],["Polpa de goiaba","g","Alimentos","Frutas e polpas"],["Polpa de maracujá","g","Alimentos","Frutas e polpas"],["Laranja","kg","Alimentos","Frutas e polpas"],["Limão","kg","Alimentos","Frutas e polpas"],["Couve","un","Alimentos","Hortifrúti"],["Gengibre","kg","Alimentos","Hortifrúti"],["Hortelã","un","Alimentos","Hortifrúti"],["Matruz","un","Alimentos","Hortifrúti"],["Água mineral 500 ml","un","Bebidas","Águas"],["Água mineral com gás","un","Bebidas","Águas"],["Refrigerante lata","un","Bebidas","Refrigerantes"],["Refrigerante 1L","un","Bebidas","Refrigerantes"],["Refrigerante 2L","un","Bebidas","Refrigerantes"],["Refrigerante 200 ml","un","Bebidas","Refrigerantes"],["Copo descartável 300 ml","un","Embalagens e descartáveis","Copos e tampas"],["Copo descartável 500 ml","un","Embalagens e descartáveis","Copos e tampas"],["Copo 700 ml com tampa","un","Embalagens e descartáveis","Copos e tampas"],["Canudo","un","Embalagens e descartáveis","Guardanapos e canudos"],["Guardanapo","un","Embalagens e descartáveis","Guardanapos e canudos"],["Embalagem para lanche","un","Embalagens e descartáveis","Embalagens"],["Sacola plástica","un","Embalagens e descartáveis","Sacolas"],["Papel toalha","un","Limpeza e higiene","Utensílios de limpeza"],["Detergente","ml","Limpeza e higiene","Produtos de limpeza"],["Água sanitária","L","Limpeza e higiene","Produtos de limpeza"],["Esponja","un","Limpeza e higiene","Utensílios de limpeza"],["Gás de cozinha (botijão)","un","Gás e gelo","Gás de cozinha"],["Gelo","kg","Gás e gelo","Gelo"]];
+const SV_CATS = {"Alimentos":["Pães e massas","Laticínios e frios","Carnes e ovos","Frutas e polpas","Hortifrúti","Mercearia","Congelados"],"Bebidas":["Refrigerantes","Águas","Café e leite"],"Embalagens e descartáveis":["Copos e tampas","Embalagens","Guardanapos e canudos","Sacolas"],"Limpeza e higiene":["Produtos de limpeza","Utensílios de limpeza"],"Gás e gelo":["Gás de cozinha","Gelo"],"Equipamentos e utensílios":["Utensílios de cozinha","Manutenção"],"Outros":["Diversos"]};
+const SV_MENU = [["Fatia de pizza",8],["Salgados",6],["Mini-salgados",1],["Cuscuz simples",3],["Cuscuz 2 itens",10],["Cuscuz completo",12],["Misto simples",7],["Pão 2 itens",9],["Pão completo",12],["Beiju simples",3],["Beiju 2 itens",10],["Beiju completo",13],["Crepioca",13],["Beiju cremoso",15],["Beiju de sol",15],["Crepioca de sol",15],["Pão de sol",15],["Frango 40g",4],["Carne de sol 40g",6],["Queijo 40g",5],["Presunto 40g",3],["Ovo",2],["Suco 180 ml",4],["Suco 250 ml",5],["Suco 500 ml",11],["Mega suco 700 ml",13],["Suco detox 180 ml",5],["Matruz 150 ml",5],["Água mineral",4],["Água mineral com gás",4],["Leite 150 ml",4],["Café 120 ml",2],["Refrigerante 200 ml",5],["Refrigerante lata",7],["Refrigerante 1L",9],["Refrigerante 2L",15],["Cento de salgado",90]];
+
+// Junta o histórico por descrição: fica o mais recente de cada nome, com quantas vezes apareceu
+function agrupar(lista, campo = "descricao", extra = () => ({})) {
+  const m = new Map();
+  for (const x of lista) {
+    const n = String(x[campo] || "").trim(); if (!n) continue;
+    const k = (x.tipo || "") + "|" + normT(n), o = m.get(k);
+    if (o) { o.vezes++; if ((x.data || "") > o.dia) Object.assign(o, { n, valor: +x.valor || 0, dia: x.data || "", ...extra(x) }); }
+    else m.set(k, { n, tipo: x.tipo || "", valor: +x.valor || 0, dia: x.data || "", vezes: 1, ...extra(x) });
+  }
+  return [...m.values()].sort((a, b) => b.vezes - a.vezes || b.dia.localeCompare(a.dia)).slice(0, 400);
+}
+
 async function opcoes(F, db, uid) {
   const todos = async q => (await F.getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  const doc = async (...c) => { const s = await F.getDoc(F.doc(db, ...c)).catch(() => null); return s?.exists() ? s.data() : null; };
   if (p === "financas") {
     const u = n => F.collection(db, "users", uid, n);
-    const [contas, cartoes, categorias, projetos, movs] = await Promise.all(["contas", "cartoes", "categorias", "projetos", "movProjeto"].map(n => todos(u(n))));
+    const ano = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+    const [contas, cartoes, categorias, projetos, movs, lancs] = await Promise.all([...["contas", "cartoes", "categorias", "projetos", "movProjeto"].map(n => todos(u(n))),
+      todos(F.query(u("lancamentos"), F.where("data", ">=", ano))).catch(() => [])]);
     return {
       contas: contas.sort((a, b) => (a.ordem ?? 1e9) - (b.ordem ?? 1e9) || String(a.nome).localeCompare(b.nome)).map(c => ({ id: c.id, nome: c.nome })),
       cartoes: cartoes.map(c => ({ id: c.id, nome: c.nome })),
       categorias: categorias.map(c => ({ id: c.id, nome: c.nome, icone: c.icone || "", tipo: c.tipo })).sort((a, b) => a.nome.localeCompare(b.nome)),
       projetos: projetos.map(x => ({ id: x.id, nome: x.nome, data: x.data || "", status: x.status || "" })),
-      grupos: [...new Set(movs.filter(m => m.tipo === "gasto" && m.grupo).map(m => m.grupo))].sort((a, b) => a.localeCompare(b))
+      grupos: [...new Set(movs.filter(m => m.tipo === "gasto" && m.grupo).map(m => m.grupo))].sort((a, b) => a.localeCompare(b)),
+      // histórico: o que você já lançou, para sugerir enquanto digita (com categoria e conta da última vez)
+      histPessoal: agrupar(lancs.filter(l => ["despesa", "receita"].includes(l.tipo)), "descricao",
+        l => ({ cat: l.categoriaId || "", orig: l.cartaoId ? "k:" + l.cartaoId : l.contaId ? "c:" + l.contaId : "" })),
+      histDilcar: agrupar(movs, "descricao", m => ({ grupo: m.grupo || "" }))
     };
   }
   if (p === "sucoverde") { // fechamentos recentes, para o pop-up mostrar o que já foi salvo no dia
     const d = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-    const cx = await todos(F.query(F.collection(db, "caixa"), F.where("dia", ">=", d)));
-    return { caixa: Object.fromEntries(cx.map(c => [c.dia, { dinheiro: c.dinheiro || 0, compras: c.compras || 0, pix: c.pix || 0, cartao: c.cartao || 0, pagamentos: c.pagamentos || {}, obs: c.obs || "", vendaBruta: c.vendaBruta || 0, fechado: !!c.fechado }])) };
+    const [cx, itens, cats, vendas, menu] = await Promise.all([todos(F.query(F.collection(db, "caixa"), F.where("dia", ">=", d))),
+      doc("catalogo", "itens"), doc("catalogo", "categorias"), doc("catalogo", "vendas"), doc("config", "cardapio")]);
+    // Compras: itens de partida + tudo que já foi comprado (último preço, loja, categoria)
+    const compras = new Map(SV_SEED.map(([n, un, c, sc]) => [chaveItem(n), { n, unidade: un, cat: c, sub: sc, vezes: 0 }]));
+    for (const [k, v] of Object.entries(itens?.itens || {})) if (v?.nome) compras.set(k, { ...compras.get(k), n: v.nome,
+      cat: v.categoria || compras.get(k)?.cat || "", sub: v.subcategoria || compras.get(k)?.sub || "", marca: v.marca || "",
+      unidade: v.unidade || compras.get(k)?.unidade || "", modo: v.modo || "", conteudo: +v.conteudo || 0, embalagem: v.embalagem || "",
+      qtd: +v.qtd || 0, valor: +v.total || 0, preco: +v.preco || 0, loja: v.loja || "", dia: v.dia || "", vezes: +v.vezes || 0 });
+    const categorias = JSON.parse(JSON.stringify(SV_CATS));
+    const addCat = (c, sc) => { if (!c) return; (categorias[c] ||= []); if (sc && !categorias[c].includes(sc)) categorias[c].push(sc); };
+    for (const [c, subs] of Object.entries(cats?.lista || {})) for (const sc of Object.keys(subs || {})) addCat(c, sc);
+    for (const x of compras.values()) addCat(x.cat, x.sub);
+    // Vendas: cardápio (do painel, ou o padrão) + o que já foi vendido
+    const cardapio = Array.isArray(menu?.cats) ? menu.cats.flatMap(c => (c.itens || []).map(i => [i.n, +i.p || 0])) : SV_MENU;
+    const vend = new Map(cardapio.filter(x => x[0]).map(([n, pr]) => [chaveItem(n), { n, precoMenu: pr, unidade: "un", vezes: 0 }]));
+    for (const [k, v] of Object.entries(vendas?.itens || {})) if (v?.nome) vend.set(k, { ...vend.get(k), n: v.nome, unidade: v.unidade || "un", modo: v.modo || "",
+      qtd: +v.qtd || 0, valor: +v.total || 0, preco: +v.preco || 0, dia: v.dia || "", vezes: +v.vezes || 0 });
+    return {
+      caixa: Object.fromEntries(cx.map(c => [c.dia, { dinheiro: c.dinheiro || 0, compras: c.compras || 0, pix: c.pix || 0, cartao: c.cartao || 0, pagamentos: c.pagamentos || {}, obs: c.obs || "", vendaBruta: c.vendaBruta || 0, fechado: !!c.fechado }])),
+      itensCompra: [...compras.values()], itensVenda: [...vend.values()], categorias
+    };
   }
   if (p === "frutai") {
-    const s = await F.getDoc(F.doc(db, "config", "categorias"));
-    return { extras: (s.exists() && s.data().itens) || {} };
+    const meses = [0, 1, 2, 3].map(i => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.toISOString().slice(0, 7); });
+    const [cats, precos, ...ms] = await Promise.all([doc("config", "categorias"), doc("config", "precos"), ...meses.map(m => doc("meses", m))]);
+    const lista = ms.flatMap(m => Object.values(m?.itens || {})).filter(x => x && x.tipo !== "venda");
+    const prods = agrupar(lista.filter(x => x.tipo === "compra"), "produto", x => ({ cat: x.categoria || "", forma: x.forma || "" }));
+    for (const v of Object.values(precos?.itens || {})) if (v?.produto && !prods.some(x => normT(x.n) === normT(v.produto))) prods.push({ n: v.produto, tipo: "compra", vezes: 0, dia: "", valor: 0 });
+    return { extras: cats?.itens || {}, produtos: prods,
+      histDesc: agrupar(lista, "descricao", x => ({ cat: x.categoria || "", forma: x.forma || "" })) };
   }
   return {};
 }
@@ -167,13 +218,29 @@ async function gravar(F, db, u, { destino, tipo, d }) {
     const criado = F.serverTimestamp(), desc = txt(d.descricao), pag = txt(d.pagamento, 40);
     if (tipo === "retirada") return void await F.addDoc(F.collection(db, "retiradas"), { dia: data, valor, obs: desc, por: u.email || "", criado });
     if (!desc) throw new Error("escreva o que foi");
-    if (tipo === "venda") return void await F.addDoc(F.collection(db, "vendas"), {
-      dia: data, pagamento: pag, cliente: txt(d.cliente), obs: "Lançado pelo Jarvis", total: valor,
-      itens: [{ nome: desc, qtd: 1, unidade: "un", modo: "unid", total: valor }], criado });
-    if (tipo === "compra") return void await F.addDoc(F.collection(db, "compras"), {
-      dia: data, tipo: "avulsa", loja: txt(d.loja) || "Avulsa", pagamento: pag, obs: "Lançado pelo Jarvis", total: valor,
-      itens: [{ nome: desc, categoria: "Outros", subcategoria: "Diversos", marca: "", qtd: 1, conteudo: null, unidade: "un", modo: "unid", total: valor }], criado });
-    throw new Error("tipo inválido");
+    if (!["venda", "compra"].includes(tipo)) throw new Error("tipo inválido");
+    // quantidade e unidade do item (como nas telas Vendas e Compras), e o histórico do item atualizado junto
+    const qtd = num(d.qtd || 1), conteudo = num(d.conteudo || 0);
+    if (!(qtd > 0)) throw new Error("quantidade inválida");
+    const unidade = ["un", "kg", "L", "g", "ml"].includes(d.unidade) ? d.unidade : "un";
+    const modoI = ["unid", "peso", "litro", "emb"].includes(d.modo) && (d.modo !== "emb" || conteudo > 0) ? d.modo : ({ kg: "peso", L: "litro" }[unidade] || "unid");
+    const k = chaveItem(desc), preco = num(valor / qtd), b = F.writeBatch(db);
+    if (tipo === "venda") {
+      const cliente = txt(d.cliente);
+      b.set(F.doc(F.collection(db, "vendas")), { dia: data, pagamento: pag, cliente, obs: "Lançado pelo Jarvis", total: valor,
+        itens: [{ nome: desc, qtd, unidade, modo: modoI, total: valor }], criado });
+      b.set(F.doc(db, "catalogo", "vendas"), { itens: { [k]: { nome: desc, unidade, modo: modoI, qtd, total: valor, preco, dia: data, vezes: F.increment(1), ...(cliente ? { ultimoCliente: cliente } : {}) } } }, { merge: true });
+    } else {
+      const cat = txt(d.categoria, 60) || "Outros", sub = txt(d.subcategoria, 60) || "Diversos", loja = txt(d.loja) || "Avulsa", marca = txt(d.marca, 60);
+      const emb = modoI === "emb" ? { conteudo, ...(d.embalagem ? { embalagem: txt(d.embalagem, 20) } : {}) } : { conteudo: null };
+      b.set(F.doc(F.collection(db, "compras")), { dia: data, tipo: "avulsa", loja, pagamento: pag, obs: "Lançado pelo Jarvis", total: valor,
+        itens: [{ nome: desc, categoria: cat, subcategoria: sub, marca, qtd, unidade, modo: modoI, ...emb, total: valor }], criado });
+      b.set(F.doc(db, "catalogo", "itens"), { itens: { [k]: { nome: desc, categoria: cat, subcategoria: sub, ...(marca ? { marca } : {}), unidade, modo: modoI, ...emb,
+        qtd, total: valor, preco, loja, dia: data, vezes: F.increment(1) } } }, { merge: true });
+      if (!SV_CATS[cat]?.includes(sub)) b.set(F.doc(db, "catalogo", "categorias"), { lista: { [cat]: { [sub]: true } } }, { merge: true });
+    }
+    await b.commit();
+    return;
   }
   if (destino === "frutai" && p === "frutai") {
     if (!["venda", "compra", "despesa", "perda"].includes(tipo)) throw new Error("tipo inválido");
@@ -188,6 +255,7 @@ async function gravar(F, db, u, { destino, tipo, d }) {
       } else {
         id = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         obj = { tipo, data, valor, categoria: txt(d.categoria, 60) || "Outras despesas", descricao: txt(d.descricao) };
+        if (tipo === "compra" && txt(d.produto, 60)) obj.produto = txt(d.produto, 60);
         if (tipo !== "perda") obj.forma = forma;
       }
       tx.set(ref, { itens: { [id]: obj } }, { merge: true });
