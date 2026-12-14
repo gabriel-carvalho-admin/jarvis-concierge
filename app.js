@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.20.1";
+const VERSAO = "1.20.2";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -134,7 +134,9 @@ function aba(nome) {
   if (nome === "inicio") import("./inicio.js").then(m => m.mostrar());
   if (nome === "config") import("./config.js").then(m => m.mostrar(VERSAO));
 }
+let ultimaTela = "#/paineis";
 function rota() {
+  if (!location.hash.startsWith("#/p/")) ultimaTela = location.hash || "#";
   if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba("relatorios"); return; }
   if (location.hash.startsWith("#/casa")) { fecharVisor(); aba("casa"); return; }
   if (location.hash.startsWith("#/paineis")) { fecharVisor(); aba("paineis"); return; }
@@ -149,7 +151,10 @@ function rota() {
   $("#visor").classList.toggle("cobre", !!s.seguro);
   document.title = `${s.nome} · Jarvis`;
   const q = $("#quadro");
-  if (q.dataset.id !== s.id) {
+  // se o quadro ficou em branco (o iPhone às vezes volta o histórico dentro dele), carrega de novo
+  let vazio = false;
+  try { vazio = q.contentWindow.location.href === "about:blank"; } catch {}
+  if (q.dataset.id !== s.id || vazio) {
     $("#carregando").hidden = false;
     q.dataset.id = s.id;
     q.src = s.url;
@@ -167,9 +172,10 @@ function fecharVisor() {
 }
 
 $("#quadro").addEventListener("load", () => { $("#carregando").hidden = true; });
+// Não usa history.back(): no iPhone o "voltar" do histórico volta a página de dentro do painel
+// (deixava o Meu Financeiro em branco). Vai direto para a tela do Jarvis de onde o painel foi aberto.
 function voltarDoPainel() {
-  if (history.length > 1 && location.hash) history.back();
-  else location.hash = "#/paineis";
+  location.hash = ultimaTela;
 }
 $("#voltar").addEventListener("click", voltarDoPainel);
 
