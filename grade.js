@@ -3,9 +3,9 @@
 //  - "linhas": cards da mesma linha com a mesma altura; o último card de cada linha ganha as colunas que sobraram (só na tela).
 //  - "colunas": encaixe tipo "masonry" (para telas com um card bem mais alto que os outros): cada card ocupa
 //    Math.ceil((altura + gap) / 8) linhas de 8px, e os cards ficam um embaixo do outro, sem buraco no meio.
-// Até 900px vira 1 coluna (o CSS cuida disso; aqui só limpamos o que foi calculado).
+// Até 600px (celular) vira 1 coluna (o CSS cuida disso; aqui só limpamos o que foi calculado).
 // Refaz o cálculo quando a janela muda de largura (ResizeObserver) e quando cards entram, saem ou mudam de tamanho.
-const CELULAR = matchMedia("(max-width:900px)");
+const CELULAR = matchMedia("(max-width:600px)");
 const LINHA = 8; // altura de cada linha no modo "colunas"
 const grades = new Map(); // container -> { ro, pend }
 
@@ -18,7 +18,8 @@ function cardsDe(c) {
     if (cs.display === "contents") { out.push(...cardsDe(el)); continue; }
     out.push(el);
   }
-  return out;
+  // a ordem na tela pode mudar por largura (CSS "order"), então a soma das linhas segue a ordem visual
+  return out.map((el, i) => [el, parseInt(getComputedStyle(el).order) || 0, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
 }
 const larguraDoCard = el => Math.max(1, Math.min(12, parseInt(getComputedStyle(el).getPropertyValue("--col")) || 12));
 const gapDe = c => parseFloat(getComputedStyle(c).columnGap) || 12;
