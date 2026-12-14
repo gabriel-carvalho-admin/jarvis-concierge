@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
-.inicio{max-width:1200px;margin:0 auto;padding:calc(20px + var(--topo)) 18px calc(28px + var(--base))}
+.inicio{--lado:24px;max-width:1880px;margin:0 auto;padding:calc(20px + var(--topo)) calc(var(--lado) + env(safe-area-inset-right)) calc(28px + var(--base))}
 .topo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
 .data{margin:0 0 2px;color:var(--mut);font-size:14px}
 h1{margin:0;font-size:28px;letter-spacing:-.02em}
@@ -118,7 +118,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
   .abas a.on{color:var(--acento)}
   .abas a:hover::after{display:none}
   .abas-fin{margin-top:0}.abas-fin::before{display:none}
-  .inicio{padding-left:18px!important;padding-bottom:calc(110px + var(--base))!important}
+  .inicio{--lado:18px;padding-left:calc(var(--lado) + env(safe-area-inset-left))!important;padding-bottom:calc(110px + var(--base))!important}
   .ferr{bottom:calc(76px + var(--base))!important}
 }
 .abas a:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
@@ -217,14 +217,14 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .g12>*,.g12>.casa-grupo>*{grid-column:span var(--col,12);align-self:stretch;min-width:0;margin:0}
 .g12[data-grade="colunas"]{grid-auto-rows:8px;grid-auto-flow:row dense;row-gap:0;align-items:start}
 .g12[data-grade="colunas"]>*{align-self:start}
-@media (max-width:900px){
+@media (max-width:600px){
   .g12{grid-template-columns:minmax(0,1fr)}
   .g12>*,.g12>.casa-grupo>*{grid-column:1/-1!important}
   .g12[data-grade="colunas"]{grid-auto-rows:auto;row-gap:12px;grid-auto-flow:row}
   .g12[data-grade="colunas"]>*{grid-row-end:auto!important}
 }
 /* Card de resumo com gráfico na largura toda: números à esquerda (200–260px), gráfico ocupando o resto */
-@media (min-width:901px){
+@media (min-width:601px){
   #rel-geral .rel-corpo,.casa-mes[data-span="12"] .rel-resumo{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:12px 28px;align-items:start}
   #rel-geral .heroi{margin:0}
   .casa-mes[data-span="12"] .rel-resumo-g h4{margin-top:0}
@@ -259,9 +259,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 .atalho-linha small{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:2px}
 .atalho-linha.breve{opacity:.55}
 .atalho-linha.breve small::after{content:" · em breve"}
-@media (max-width:699px){
+@media (max-width:600px){
   .dica-deslize{display:inline}
-  .empresas{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px 6px;scrollbar-width:none}
+  .empresas{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--lado));padding:0 var(--lado) 6px;scrollbar-width:none}
   .empresas::-webkit-scrollbar{display:none}
   .empresa{flex:0 0 86%;scroll-snap-align:center}
   .atalho-linha{padding:10px 8px;gap:8px}
@@ -831,3 +831,36 @@ html.sem-anim *,html.sem-anim *::before,html.sem-anim *::after{animation:none!im
 .cfg-eu{display:flex;align-items:center;gap:10px;min-width:0}.cfg-eu img,.cfg-eu i{flex:none;width:38px;height:38px;border-radius:50%;object-fit:cover}
 .cfg-eu i{display:grid;place-items:center;font-style:normal;font-weight:700;background:var(--bg2);border:1px solid var(--linha)}
 .cfg-conta-msg{margin:8px 0 0;font-size:12px;color:#d9534f}.cfg-conta-msg:empty{display:none}
+
+/* ---------- Larguras por tamanho de tela ----------
+   celular (até 600px): 1 coluna · tablet e notebook pequeno (601–1099px): 2 cards por linha
+   notebook/monitor (1100–1599px): 3 por linha · monitor 16:9 grande (1600px ou mais): 4 por linha
+   A ordem muda com "order" para juntar na mesma linha cards de altura parecida (grade.js segue a ordem da tela). */
+@media (min-width:601px) and (max-width:1099px){
+  .ini>*{--col:6}
+  #ini-empresas,#ini-datas,#ini-cotacoes{--col:12}
+  #ini-frase{order:0}#ini-tempo{order:1}#ini-importante{order:2}#ini-contas{order:3}#ini-metas{order:4}#ini-empresas{order:5}
+  #ini-agenda{order:6}#ini-cal{order:7}#ini-energia{order:8}#ini-tarefas{order:9}#ini-dinheiro{order:10}#ini-habitos{order:11}
+  #ini-datas{order:12}#ini-cotacoes{order:13}#ini-agua{order:14}#ini-casa{order:15}#ini-veiculos{order:16}#ini-filmes{order:17}#ini-saude{order:18}
+  .rel-lista>.rel,#casa-corpo .rel{--col:12}
+  .empresas>*{--col:6}
+  .cfg .cfg-saude,.cfg .cfg-app{--col:6}
+}
+@media (min-width:1600px){
+  #ini-tempo,#ini-importante,#ini-contas,#ini-metas,#ini-agenda,#ini-cal,#ini-veiculos,#ini-filmes{--col:3}
+  #ini-empresas,#ini-energia,#ini-tarefas,#ini-dinheiro,#ini-cotacoes,#ini-datas,#ini-habitos,#ini-agua,#ini-casa{--col:4}
+  #ini-frase{order:0}#ini-tempo{order:1}#ini-importante{order:2}#ini-contas{order:3}#ini-metas{order:4}
+  #ini-agenda{order:5}#ini-cal{order:6}#ini-veiculos{order:7}#ini-filmes{order:8}
+  #ini-empresas{order:9}#ini-energia{order:10}#ini-tarefas{order:11}#ini-dinheiro{order:12}#ini-cotacoes{order:13}#ini-datas{order:14}
+  #ini-habitos{order:15}#ini-agua{order:16}#ini-casa{order:17}#ini-saude{order:18}
+}
+/* Celular (iPhone e afins): margens menores, títulos mais baixos e respeito às bordas arredondadas e à Dynamic Island */
+@media (max-width:600px){
+  .inicio{--lado:14px;padding-top:calc(12px + var(--topo))}
+  .topo{margin-bottom:12px}
+  h1{font-size:25px}
+  .data{font-size:13px}
+  .g12{gap:10px}
+  .ini-card,.cfg-card{padding:13px 14px;border-radius:16px}
+  .rel,.empresa{padding:14px;border-radius:16px}
+}
