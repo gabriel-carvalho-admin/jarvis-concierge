@@ -41,8 +41,29 @@ async function conectar() {
     const [app, A, F] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-firestore.js")]);
     const a = app.initializeApp(firebaseConfig);
     const auth = A.getAuth(a), db = F.getFirestore(a);
-    let parar = null;
+    let parar = null, primeira = true;
+    // Conta usada pelo Jarvis (a mesma do Meu Financeiro): a aba Configuração mostra e permite entrar com Google
+    window.jarvisConta = {
+      user: null, pronto: false,
+      async entrarGoogle() {
+        const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+        try { await A.signInWithPopup(auth, p); }
+        catch (e) {
+          if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
+          if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return A.signInWithRedirect(auth, p);
+          throw e;
+        }
+      },
+      sair: () => A.signOut(auth)
+    };
     A.onAuthStateChanged(auth, u => {
+      const antes = window.jarvisConta.user?.uid;
+      window.jarvisConta.user = u ? { uid: u.uid, email: u.email, nome: u.displayName, foto: u.photoURL, google: u.providerData.some(p => p.providerId === "google.com") } : null;
+      window.jarvisConta.pronto = true;
+      dispatchEvent(new Event("jarvis:conta"));
+      // Entrou ou saiu agora: recarrega para os painéis e cards usarem a conta nova
+      if (!primeira && antes !== u?.uid) setTimeout(() => location.reload(), 400);
+      primeira = false;
       if (parar) { parar(); parar = null; }
       if (!u) { iniciarFlutuantes({}); return; }
       const ref = F.doc(db, "users", u.uid, "config", "notas");
