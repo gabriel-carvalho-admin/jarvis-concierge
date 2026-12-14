@@ -11,7 +11,7 @@ window.AREAS = [
     cor: "#6d8cff",
     emoji: "🧭",
     atalhos: [
-      { id: "financeiro", nome: "Meu Financeiro", desc: "Contas, gastos e metas", emoji: "💰", logo: BASE + "/financas/icon-192.png", url: BASE + "/financas/" }
+      { id: "financeiro", nome: "Meu Financeiro", desc: "Contas, gastos e metas", emoji: "💰", logo: BASE + "/financas/icon-192.png", url: BASE + "/financas/", seguro: true }
     ]
   },
   {
@@ -22,7 +22,7 @@ window.AREAS = [
     emoji: "🎉",
     logo: "https://dilcar-eventos.web.app/assets/logo-dilcar-BePzaVVm.png",
     atalhos: [
-      { id: "dilcar-rapido", nome: "Lançamento rápido", desc: "Entradas e saídas da Dilcar", emoji: "⚡", url: BASE + "/financas/dilcar.html" },
+      { id: "dilcar-rapido", nome: "Lançamento rápido", desc: "Entradas e saídas da Dilcar", emoji: "⚡", url: BASE + "/financas/dilcar.html", seguro: true },
       { id: "dilcar-sistema", nome: "Sistema de eventos", desc: "Agenda, orçamentos e equipe", emoji: "📅", url: "https://dilcar-eventos.web.app/" }
     ]
   },

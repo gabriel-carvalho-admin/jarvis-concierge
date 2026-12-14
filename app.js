@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.19.0";
+const VERSAO = "1.20.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -146,6 +146,7 @@ function rota() {
   $("#visor-nome").textContent = s.nome;
   $("#visor-area").textContent = s.area.nome;
   $("#fora").href = s.url;
+  $("#visor").classList.toggle("cobre", !!s.seguro);
   document.title = `${s.nome} · Jarvis`;
   const q = $("#quadro");
   if (q.dataset.id !== s.id) {
@@ -164,10 +165,50 @@ function fecharVisor() {
 }
 
 $("#quadro").addEventListener("load", () => { $("#carregando").hidden = true; });
-$("#voltar").addEventListener("click", () => {
+function voltarDoPainel() {
   if (history.length > 1 && location.hash) history.back();
   else location.hash = "#/paineis";
-});
+}
+$("#voltar").addEventListener("click", voltarDoPainel);
+
+// Celular: no lugar da barra de cima, um botão flutuante (arrastável) que volta ao Jarvis.
+(() => {
+  const b = $("#ir-inicio");
+  const CHAVE = "jarvis-ir-inicio";
+  const limitar = (x, y) => {
+    const r = b.getBoundingClientRect(), m = 6;
+    return [Math.min(Math.max(x, m), innerWidth - r.width - m), Math.min(Math.max(y, m), innerHeight - r.height - m)];
+  };
+  const pos = (x, y) => { [x, y] = limitar(x, y); b.style.left = x + "px"; b.style.top = y + "px"; b.style.bottom = "auto"; };
+  try { const p = JSON.parse(localStorage.getItem(CHAVE)); if (p) requestAnimationFrame(() => pos(p.x * innerWidth, p.y * innerHeight)); } catch {}
+  let ini = null, moveu = false;
+  b.addEventListener("pointerdown", e => {
+    const r = b.getBoundingClientRect();
+    ini = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY };
+    moveu = false; b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener("pointermove", e => {
+    if (!ini) return;
+    if (!moveu && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 8) return;
+    moveu = true; b.classList.add("arrastando");
+    pos(e.clientX - ini.dx, e.clientY - ini.dy);
+  });
+  const soltar = () => {
+    if (!ini) return;
+    ini = null; b.classList.remove("arrastando");
+    if (moveu) {
+      const r = b.getBoundingClientRect();
+      // gruda na borda mais perto
+      const x = r.left + r.width / 2 < innerWidth / 2 ? 0 : innerWidth;
+      pos(x, r.top);
+      const f = b.getBoundingClientRect();
+      localStorage.setItem(CHAVE, JSON.stringify({ x: f.left / innerWidth, y: f.top / innerHeight }));
+    }
+  };
+  b.addEventListener("pointerup", soltar);
+  b.addEventListener("pointercancel", soltar);
+  b.addEventListener("click", e => { if (moveu) { e.preventDefault(); moveu = false; return; } voltarDoPainel(); });
+})();
 $("#recarregar").addEventListener("click", () => {
   const q = $("#quadro");
   $("#carregando").hidden = false;

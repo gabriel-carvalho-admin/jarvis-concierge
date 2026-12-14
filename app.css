@@ -61,6 +61,21 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)
 #voltar{font-size:32px;line-height:1;padding-bottom:4px}
 .visor-corpo{position:relative;flex:1;background:#fff}
 #quadro{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.ir-inicio{display:none}
+@media (max-width:720px){
+  /* celular: sem a barra de cima; o painel ocupa a tela e um botão flutuante volta ao Jarvis */
+  .visor-barra{display:none}
+  .visor-corpo{background:var(--bg)}
+  #quadro{top:var(--topo);height:calc(100% - var(--topo))}
+  .visor.cobre #quadro{top:0;height:100%}
+  .ir-inicio{display:grid;place-items:center;position:absolute;z-index:3;left:10px;bottom:calc(92px + var(--base));
+    width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;
+    background:rgba(20,26,44,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none;-webkit-tap-highlight-color:transparent;
+    transition:left .18s ease,transform .12s ease,opacity .2s}
+  .ir-inicio:active{transform:scale(.92)}
+  .ir-inicio.arrastando{transition:none;opacity:.85}
+}
 .carregando{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   background:var(--bg);color:var(--mut);z-index:1}
 .carregando span{width:28px;height:28px;border-radius:50%;border:3px solid var(--linha);border-top-color:var(--acento);animation:gira .8s linear infinite}
