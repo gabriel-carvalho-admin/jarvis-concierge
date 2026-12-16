@@ -431,6 +431,53 @@ function limparJ(doc, d) {
   if (doc === "notas") return { texto: String(d.texto ?? "").slice(0, 50000), ts: Number(d.ts) || Date.now() };
   throw new Error("documento inválido");
 }
+// ---------- Lista de compras (card do Início) ----------
+// Fica na conta do Meu Financeiro: users/{uid}/listaCompras (um item por documento)
+// e users/{uid}/config/listaCompras (categorias criadas pelo Gabriel e memória dos itens já usados, para sugerir a categoria)
+function modoCompras(F, db, u) {
+  const col = F.collection(db, "users", u.uid, "listaCompras"), cfg = F.doc(db, "users", u.uid, "config", "listaCompras");
+  const dados = { itens: null, cats: [], memo: {}, fixos: {} };
+  const mandar = () => { if (dados.itens) enviar({ estado: "ok", ...dados }); };
+  const erro = e => enviar({ estado: "erro", erro: e.code || e.message });
+  F.onSnapshot(F.query(col, F.limit(600)), s => { dados.itens = s.docs.map(d => ({ id: d.id, ...d.data() })); mandar(); }, erro);
+  F.onSnapshot(cfg, s => { const c = s.exists() ? s.data() : {}; dados.cats = Array.isArray(c.cats) ? c.cats : []; dados.memo = c.memo || {}; dados.fixos = c.fixos || {}; mandar(); }, () => {});
+  const chaveDe = n => txt(n, 60).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim().replace(/ /g, "_");
+  const catOk = c => /^[a-z0-9_-]{1,30}$/.test(c || "") ? c : "mercado";
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisCompra) return;
+    const { req, acao, d = {} } = e.data.jarvisCompra;
+    try {
+      if (acao === "salvar") {
+        const nome = txt(d.nome, 80); if (!nome) throw new Error("item vazio");
+        const o = { nome, cat: catOk(d.cat), qtd: txt(d.qtd, 20), obs: txt(d.obs, 200), feito: !!d.feito, feitoEm: d.feito ? (Number(d.feitoEm) || Date.now()) : null,
+          ts: Number(d.ts) || Date.now() };
+        const b = F.writeBatch(db);
+        b.set(d.id ? F.doc(col, txt(d.id, 60)) : F.doc(col), o);
+        const k = chaveDe(nome);
+        if (k) b.set(cfg, { memo: { [k]: { nome, cat: o.cat, qtd: o.qtd, vezes: F.increment(1), ultimo: Date.now() } } }, { merge: true });
+        await b.commit();
+      } else if (acao === "marcar") {
+        await F.updateDoc(F.doc(col, txt(d.id, 60)), { feito: !!d.feito, feitoEm: d.feito ? Date.now() : null });
+      } else if (acao === "apagar") {
+        await F.deleteDoc(F.doc(col, txt(d.id, 60)));
+      } else if (acao === "limpar") { // apaga os já comprados (de uma categoria ou de todas)
+        const b = F.writeBatch(db);
+        (Array.isArray(d.ids) ? d.ids : []).slice(0, 450).forEach(id => b.delete(F.doc(col, txt(id, 60))));
+        await b.commit();
+      } else if (acao === "cats") {
+        const cats = (Array.isArray(d.cats) ? d.cats : []).slice(0, 20).map(c => ({ id: catOk(c.id), nome: txt(c.nome, 30), ic: txt(c.ic, 8) || "🛍️", cor: /^#[0-9a-f]{6}$/i.test(c.cor || "") ? c.cor : "#8a94a6" })).filter(c => c.nome);
+        await F.setDoc(cfg, { cats }, { merge: true });
+      } else if (acao === "fixos") { // pré-lista "sempre compro" de uma categoria
+        const cat = catOk(d.cat), l = (Array.isArray(d.lista) ? d.lista : []).slice(0, 60).map(x => ({ nome: txt(x.nome, 80), qtd: txt(x.qtd, 20) })).filter(x => x.nome);
+        await F.setDoc(cfg, { fixos: { [cat]: l } }, { mergeFields: ["fixos." + cat] });
+      } else if (acao === "esquecer") { // tira um item das sugestões
+        const k = txt(d.k, 60); if (k) await F.updateDoc(cfg, { ["memo." + k]: F.deleteField() });
+      } else throw new Error("ação inválida");
+      enviar({ estado: "salvo", req });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 function modoJarvis(F, db, u) {
   const docs = {}, ref = k => F.doc(db, "users", u.uid, "config", DOCS_J[k]);
   const mandar = () => enviar({ estado: "ok", docs, pronto: Object.keys(docs).length === Object.keys(DOCS_J).length });
@@ -481,6 +528,7 @@ function modoLancar(F, db, u) {
       if (modo === "filmes" && p === "financas") return modoFilmes(F, db, u);
       if (modo === "jarvis" && p === "financas") return modoJarvis(F, db, u);
       if (modo === "anotacoes" && p === "financas") return modoAnotacoes(F, db, u);
+      if (modo === "compras" && p === "financas") return modoCompras(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });
