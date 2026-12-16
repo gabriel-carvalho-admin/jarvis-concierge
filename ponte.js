@@ -365,6 +365,49 @@ function modoFilmes(F, db, u) {
   });
 }
 
+// ---------- Anotações (páginas estilo Notion) ----------
+// Fica na conta do Meu Financeiro: users/{uid}/anotacoes (uma página por documento; subpáginas apontam para a mãe em "pai")
+const TIPOS_B = ["p", "h1", "h2", "h3", "ul", "ol", "todo", "toggle", "quote", "callout", "divider", "code", "img", "table", "pagina"];
+function limparBloco(b) {
+  const t = TIPOS_B.includes(b?.t) ? b.t : "p";
+  const o = { id: txt(b.id, 24) || Math.random().toString(36).slice(2, 10), t, x: String(b.x ?? "").slice(0, 12000) };
+  if (t === "todo") o.c = !!b.c;
+  if (t === "toggle") { o.aberto = !!b.aberto; o.y = String(b.y ?? "").slice(0, 12000); }
+  if (t === "callout") o.ic = txt(b.ic, 8) || "💡";
+  if (t === "pagina") o.ref = txt(b.ref, 40);
+  if (t === "img") o.src = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.src || "") && b.src.length <= 300000 ? b.src : /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(b.src || "") ? String(b.src).slice(0, 600) : "";
+  if (t === "table") o.linhas = (Array.isArray(b.linhas) ? b.linhas : []).slice(0, 60).map(l => (Array.isArray(l) ? l : []).slice(0, 12).map(c => String(c ?? "").slice(0, 1000)));
+  if (b.cor) o.cor = txt(b.cor, 12);
+  return o;
+}
+function modoAnotacoes(F, db, u) {
+  const col = F.collection(db, "users", u.uid, "anotacoes");
+  F.onSnapshot(F.query(col, F.orderBy("editado", "desc"), F.limit(500)),
+    s => enviar({ estado: "ok", itens: s.docs.map(d => ({ id: d.id, ...d.data() })) }),
+    e => enviar({ estado: "erro", erro: e.code || e.message }));
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisNota) return;
+    const { req, acao, d = {} } = e.data.jarvisNota;
+    try {
+      const id = txt(d.id, 40); if (!/^[\w-]+$/.test(id)) throw new Error("página inválida");
+      if (acao === "salvar") {
+        const blocos = (Array.isArray(d.blocos) ? d.blocos : []).slice(0, 1500).map(limparBloco);
+        const o = { titulo: txt(d.titulo, 200), icone: txt(d.icone, 8), capa: txt(d.capa, 40), pai: txt(d.pai, 40), fav: !!d.fav, larga: !!d.larga,
+          tags: (Array.isArray(d.tags) ? d.tags : []).slice(0, 20).map(x => txt(x, 30)).filter(Boolean),
+          status: ["", "fazer", "andamento", "feito"].includes(d.status) ? d.status : "",
+          empresa: ["", "pessoal", "dilcar", "sucoverde", "frutai"].includes(d.empresa) ? d.empresa : "",
+          data: diaOk(d.data || "") ? d.data : "", blocos,
+          criado: Number(d.criado) || Date.now(), editado: Number(d.editado) || Date.now() };
+        if (JSON.stringify(o).length > 950000) throw new Error("página grande demais (tire algumas imagens)");
+        await F.setDoc(F.doc(col, id), o);
+      } else if (acao === "apagar") {
+        await F.deleteDoc(F.doc(col, id));
+      } else throw new Error("ação inválida");
+      enviar({ estado: "salvo", req });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 // ---------- Dados do Jarvis no Início (metas, datas importantes, agenda do Google, cotações e as notas/tarefas) ----------
 // Ficam em users/{uid}/config/* do Meu Financeiro. As notas são o mesmo documento do bloco de notas do botão flutuante.
 const DOCS_J = { metas: "jarvisMetas", datas: "jarvisDatas", agenda: "jarvisAgenda", cotacoes: "jarvisCotacoes", notas: "notas" };
@@ -437,6 +480,7 @@ function modoLancar(F, db, u) {
       if (modo === "saude" && p === "financas") return modoSaude(F, db, u);
       if (modo === "filmes" && p === "financas") return modoFilmes(F, db, u);
       if (modo === "jarvis" && p === "financas") return modoJarvis(F, db, u);
+      if (modo === "anotacoes" && p === "financas") return modoAnotacoes(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });
