@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.24.0";
+const VERSAO = "1.26.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -123,7 +123,7 @@ new MutationObserver(() => document.documentElement.classList.toggle("lz-on", !!
 
 function aba(nome) {
   animarEntrada();
-  for (const n of ["inicio", "paineis", "relatorios", "casa", "config"]) {
+  for (const n of ["inicio", "paineis", "relatorios", "casa", "aparelhos", "config"]) {
     $("#aba-" + n).hidden = n !== nome;
     $("#tab-" + n).classList.toggle("on", n === nome);
     $("#tab-" + n).setAttribute("aria-selected", n === nome);
@@ -131,6 +131,7 @@ function aba(nome) {
   dispatchEvent(new CustomEvent("jarvis:aba", { detail: nome }));
   if (nome === "relatorios") import("./relatorios.js").then(m => m.mostrar());
   if (nome === "casa") import("./casa.js").then(m => m.mostrar());
+  if (nome === "aparelhos") import("./aparelhos.js").then(m => m.mostrarPagina());
   if (nome === "inicio") import("./inicio.js").then(m => m.mostrar());
   if (nome === "config") import("./config.js").then(m => m.mostrar(VERSAO));
 }
@@ -139,6 +140,7 @@ function rota() {
   if (!location.hash.startsWith("#/p/")) ultimaTela = location.hash || "#";
   if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba("relatorios"); return; }
   if (location.hash.startsWith("#/casa")) { fecharVisor(); aba("casa"); return; }
+  if (location.hash.startsWith("#/aparelhos")) { fecharVisor(); aba("aparelhos"); return; }
   if (location.hash.startsWith("#/paineis")) { fecharVisor(); aba("paineis"); return; }
   if (location.hash.startsWith("#/config")) { fecharVisor(); aba("config"); return; }
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
