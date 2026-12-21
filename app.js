@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.26.0";
+const VERSAO = "1.27.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -96,6 +96,7 @@ function abrir(id) { location.hash = "#/p/" + id; }
 // Desligue em Configuração › Animações (ou o sistema com "reduzir movimento").
 window.JARVIS_VERSAO = VERSAO;
 import("./config.js").then(m => m.aplicar());
+import("./login.js"); // pede login quando o app abre sem conta conectada
 const semAnim = () => document.documentElement.classList.contains("sem-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 let animT = 0;
 function animarEntrada() {

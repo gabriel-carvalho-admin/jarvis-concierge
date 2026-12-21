@@ -54,6 +54,8 @@ async function conectar() {
           throw e;
         }
       },
+      entrarEmail: (email, senha) => A.signInWithEmailAndPassword(auth, email, senha),
+      recuperarSenha: email => A.sendPasswordResetEmail(auth, email),
       sair: () => A.signOut(auth)
     };
     A.onAuthStateChanged(auth, u => {
