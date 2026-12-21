@@ -462,6 +462,7 @@ export function mostrar() {
   import("./saude.js").then(m => m.mostrar());
   import("./filmes.js").then(m => m.mostrar());
   import("./anotacoes.js").then(m => m.mostrar());
+  import("./compras.js").then(m => m.mostrar());
   import("./aparelhos.js").then(m => m.mostrar());
   X.mostrar();
   clearInterval(relogio);
@@ -614,6 +615,7 @@ const DETALHE = {
     desenhar();
     j.corpo.addEventListener("click", e => { const b = e.target.closest("[data-dt-veic]"); if (b) { atual = b.dataset.dtVeic; desenhar(); } });
   },
+  "ini-compras"() { import("./compras.js").then(m => janela("🛒 Lista de compras", m.detalhes(), "#00a888")); },
   "ini-notas"() { import("./anotacoes.js").then(m => m.abrir()); },
   "ini-filmes"() { import("./filmes.js").then(m => janela("🎬 Filmes e séries", m.detalhes(), "#ffb020")); },
   "ini-aparelhos"() { import("./aparelhos.js").then(m => { const j = janela("🔌 Aparelhos · resumo", m.detalhes(), "#4aa3ff"); j.corpo.addEventListener("click", e => { const b = e.target.closest("[data-ap-id]"); if (b) j.fechar(); }); }); },
@@ -630,7 +632,7 @@ function agendaJanela(n, titulo) {
 }
 
 // Tocar no card (fora de botões e links) abre a janela; Enter no card focado também
-const INTERATIVO = "button,a,input,select,textarea,label,form,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item,.nt-mini,.ae-item," + X.INTERATIVO;
+const INTERATIVO = "button,a,input,select,textarea,label,form,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item,.nt-mini,.lc-pags,.lc-abas,.lc-nav,.ae-item," + X.INTERATIVO;
 document.addEventListener("click", e => {
   const dtm = e.target.closest("[data-dt-manut]"); if (dtm) { abrirManut(dtm.dataset.dtManut); return; }
   const dtf = e.target.closest("[data-dt-fech]"); if (dtf) { import("./lancar.js").then(m => m.abrirLancar({ destino: "sucoverde", tipo: "fechamento", data: dtf.dataset.dtFech })); return; }
