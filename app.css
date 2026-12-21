@@ -1105,6 +1105,16 @@ html.nt-on{overflow:hidden}html.nt-on .ferr,html.nt-on #flut{display:none!import
 .nt-fmt button{min-width:36px;height:34px;border:0;border-right:1px solid var(--linha);background:none;color:var(--txt);font-size:14px;cursor:pointer}
 .nt-fmt button:last-child{border-right:0}.nt-fmt button:hover{background:#2a355e}
 .nt-aviso{position:fixed;left:50%;bottom:calc(24px + var(--base));transform:translateX(-50%);z-index:12;background:#e8ecff;color:#0b1020;font-weight:600;font-size:14px;padding:9px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:jFade .15s ease}
+/* Importar lista de filmes */
+.fm-capas-aviso{margin:0 0 8px;font-size:12.5px;color:var(--mut)}
+.fm-imp-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:46vh;overflow:auto;padding:6px 2px;border:1px solid var(--linha);border-radius:12px}
+.fm-imp-it{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;font-size:13.5px;cursor:pointer}
+.fm-imp-it:hover{background:var(--bg2)}
+.fm-imp-it input{accent-color:#ff8000;width:17px;height:17px;flex:none}
+.fm-imp-it small,.fm-imp-ja small{color:var(--mut)}
+.fm-imp-ja{margin-top:10px;font-size:13px}.fm-imp-ja summary{cursor:pointer;color:var(--acento)}
+.fm-imp-ja ul{columns:2 200px;margin:8px 0 0;padding-left:18px}
+.fm-imp textarea{font-size:13px;line-height:1.45}
 
 /* ---------- Lista de compras (Início): uma página por categoria, desliza para o lado ---------- */
 .lc-tot{font-size:12px;font-weight:600;color:var(--mut);margin-left:6px}
