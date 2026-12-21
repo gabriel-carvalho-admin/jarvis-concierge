@@ -409,6 +409,61 @@ function modoAnotacoes(F, db, u) {
   });
 }
 
+// ---------- Aparelhos (eletrodomésticos e eletrônicos: compra, garantia, limpezas, manutenções e reparos) ----------
+// Ficam na conta do Meu Financeiro: users/{uid}/aparelhos (um aparelho por documento, com o histórico em "eventos").
+// Notas fiscais e outros anexos ficam à parte em users/{uid}/aparelhosArquivos (um arquivo por documento, até ~900 KB).
+const TIPOS_EV = ["limpeza", "manutencao", "reparo"];
+function limparAparelho(d) {
+  const n = v => { const x = Math.round(Number(v) * 100) / 100; return isFinite(x) && x > 0 ? Math.min(x, 1e7) : 0; };
+  const eventos = (Array.isArray(d.eventos) ? d.eventos : []).slice(0, 300).map(e => ({
+    id: txt(e.id, 24) || Math.random().toString(36).slice(2, 10), tipo: TIPOS_EV.includes(e.tipo) ? e.tipo : "manutencao",
+    data: diaOk(e.data || "") ? e.data : "", limpou: e.tipo === "limpeza" || !!e.limpou, descricao: txt(e.descricao, 1000), tecnico: txt(e.tecnico, 80),
+    pecas: (Array.isArray(e.pecas) ? e.pecas : []).slice(0, 30).map(p => ({ nome: txt(p.nome, 80), valor: n(p.valor) })).filter(p => p.nome || p.valor),
+    maoObra: n(e.maoObra), garantiaDias: Math.min(3650, Math.round(n(e.garantiaDias))) })).filter(e => e.data);
+  return { nome: txt(d.nome, 80), tipo: txt(d.tipo, 20) || "outro", local: txt(d.local, 40), marca: txt(d.marca, 40), modelo: txt(d.modelo, 60), serie: txt(d.serie, 60),
+    compra: diaOk(d.compra || "") ? d.compra : "", valor: n(d.valor), loja: txt(d.loja, 60), garantiaMeses: Math.min(240, Math.round(n(d.garantiaMeses))),
+    limpezaDias: Math.min(3650, Math.round(n(d.limpezaDias))), obs: txt(d.obs, 2000), eventos, editado: Date.now() };
+}
+function modoAparelhos(F, db, u) {
+  const col = F.collection(db, "users", u.uid, "aparelhos"), arq = F.collection(db, "users", u.uid, "aparelhosArquivos");
+  F.onSnapshot(F.query(col, F.limit(500)),
+    s => enviar({ estado: "ok", itens: s.docs.map(d => ({ id: d.id, ...d.data() })) }),
+    e => enviar({ estado: "erro", erro: e.code || e.message }));
+  addEventListener("message", async e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisAparelho) return;
+    const { req, acao, d = {} } = e.data.jarvisAparelho;
+    try {
+      const id = txt(d.id, 40); if (!/^[\w-]+$/.test(id)) throw new Error("aparelho inválido");
+      let extra = {};
+      if (acao === "salvar") {
+        const o = limparAparelho(d); if (!o.nome) throw new Error("nome vazio");
+        await F.setDoc(F.doc(col, id), o, { merge: true }); // merge: não mexe na lista de anexos
+      } else if (acao === "apagar") {
+        const fs = await F.getDocs(F.query(arq, F.where("aparelho", "==", id)));
+        await Promise.all(fs.docs.map(x => F.deleteDoc(x.ref)));
+        await F.deleteDoc(F.doc(col, id));
+      } else if (acao === "anexar") {
+        const dados = String(d.dados || "");
+        if (!/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(dados)) throw new Error("arquivo inválido");
+        if (dados.length > 900000) throw new Error("arquivo grande demais");
+        const fid = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const meta = { id: fid, nome: txt(d.nome, 100) || "arquivo", rotulo: txt(d.rotulo, 40) || "Nota fiscal", tipo: dados.slice(5, dados.indexOf(";")), tam: Math.round(dados.length * 0.75), ts: Date.now(), evento: txt(d.evento, 24) };
+        await F.setDoc(F.doc(arq, fid), { aparelho: id, dados, ...meta });
+        await F.setDoc(F.doc(col, id), { arquivos: F.arrayUnion(meta) }, { merge: true });
+      } else if (acao === "arquivo") { // abrir um anexo
+        const s = await F.getDoc(F.doc(arq, txt(d.fid, 40)));
+        if (!s.exists() || s.data().aparelho !== id) throw new Error("arquivo não encontrado");
+        extra = { dados: s.data().dados };
+      } else if (acao === "tirarArquivo") {
+        const fid = txt(d.fid, 40), ref = F.doc(col, id), s = await F.getDoc(ref);
+        await F.deleteDoc(F.doc(arq, fid));
+        if (s.exists()) await F.setDoc(ref, { arquivos: (s.data().arquivos || []).filter(a => a.id !== fid) }, { merge: true });
+      } else throw new Error("ação inválida");
+      enviar({ estado: "salvo", req, ...extra });
+    } catch (err) { enviar({ estado: "falhou", req, erro: err.code || err.message }); }
+  });
+}
+
 // ---------- Dados do Jarvis no Início (metas, datas importantes, agenda do Google, cotações e as notas/tarefas) ----------
 // Ficam em users/{uid}/config/* do Meu Financeiro. As notas são o mesmo documento do bloco de notas do botão flutuante.
 const DOCS_J = { metas: "jarvisMetas", datas: "jarvisDatas", agenda: "jarvisAgenda", cotacoes: "jarvisCotacoes", notas: "notas" };
@@ -530,6 +585,7 @@ function modoLancar(F, db, u) {
       if (modo === "jarvis" && p === "financas") return modoJarvis(F, db, u);
       if (modo === "anotacoes" && p === "financas") return modoAnotacoes(F, db, u);
       if (modo === "compras" && p === "financas") return modoCompras(F, db, u);
+      if (modo === "aparelhos" && p === "financas") return modoAparelhos(F, db, u);
       try { enviar({ estado: "ok", dados: await ler(F, db, u.uid) }); }
       catch (e) { enviar({ estado: "erro", erro: e.code || e.message }); }
     });

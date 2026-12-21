@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO = "1.25.0";
+const VERSAO = "1.27.0";
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
@@ -96,6 +96,7 @@ function abrir(id) { location.hash = "#/p/" + id; }
 // Desligue em Configuração › Animações (ou o sistema com "reduzir movimento").
 window.JARVIS_VERSAO = VERSAO;
 import("./config.js").then(m => m.aplicar());
+import("./login.js"); // pede login quando o app abre sem conta conectada
 const semAnim = () => document.documentElement.classList.contains("sem-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 let animT = 0;
 function animarEntrada() {
@@ -123,7 +124,7 @@ new MutationObserver(() => document.documentElement.classList.toggle("lz-on", !!
 
 function aba(nome) {
   animarEntrada();
-  for (const n of ["inicio", "paineis", "relatorios", "casa", "config"]) {
+  for (const n of ["inicio", "paineis", "relatorios", "casa", "aparelhos", "config"]) {
     $("#aba-" + n).hidden = n !== nome;
     $("#tab-" + n).classList.toggle("on", n === nome);
     $("#tab-" + n).setAttribute("aria-selected", n === nome);
@@ -131,6 +132,7 @@ function aba(nome) {
   dispatchEvent(new CustomEvent("jarvis:aba", { detail: nome }));
   if (nome === "relatorios") import("./relatorios.js").then(m => m.mostrar());
   if (nome === "casa") import("./casa.js").then(m => m.mostrar());
+  if (nome === "aparelhos") import("./aparelhos.js").then(m => m.mostrarPagina());
   if (nome === "inicio") import("./inicio.js").then(m => m.mostrar());
   if (nome === "config") import("./config.js").then(m => m.mostrar(VERSAO));
 }
@@ -139,6 +141,7 @@ function rota() {
   if (!location.hash.startsWith("#/p/")) ultimaTela = location.hash || "#";
   if (location.hash.startsWith("#/relatorios")) { fecharVisor(); aba("relatorios"); return; }
   if (location.hash.startsWith("#/casa")) { fecharVisor(); aba("casa"); return; }
+  if (location.hash.startsWith("#/aparelhos")) { fecharVisor(); aba("aparelhos"); return; }
   if (location.hash.startsWith("#/paineis")) { fecharVisor(); aba("paineis"); return; }
   if (location.hash.startsWith("#/config")) { fecharVisor(); aba("config"); return; }
   const m = location.hash.match(/^#\/p\/([\w-]+)/);

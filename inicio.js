@@ -100,6 +100,8 @@ async function carregarDados(forcar) {
 
 // ---------- Importante hoje ----------
 let saude = null; // resumo vindo de saude.js
+let aparelhosAv = []; // limpezas e garantias vindas de aparelhos.js
+addEventListener("jarvis:aparelhos", e => { aparelhosAv = e.detail || []; desenharImportante(); });
 function itensImportantes() {
   const h = hoje(), itens = [], F = dados.financas, S = dados.sucoverde;
   if (F) {
@@ -120,6 +122,9 @@ function itensImportantes() {
   }
   if (F?.veiculos) for (const v of F.veiculos) { const m = manutDe(v, F), atr = m.itens.filter(r => r.status === "atrasada"), br = m.itens.filter(r => r.status === "breve");
     if (atr.length || br.length) itens.push({ cor: atr.length ? "#e5534b" : "#d28e05", ic: "🔧", t: `${esc(v.nome)}: ${atr.length ? atr.length + (atr.length === 1 ? " manutenção atrasada" : " manutenções atrasadas") : br.length + (br.length === 1 ? " manutenção em breve" : " manutenções em breve")}`, s: esc((atr[0] || br[0]).nome), veic: v.id }); }
+  const apRuim = aparelhosAv.filter(x => x.ruim);
+  if (apRuim.length) itens.push({ cor: "#e5534b", ic: "🧽", t: apRuim.length === 1 ? `${esc(apRuim[0].nome)}: limpeza atrasada` : `${apRuim.length} aparelhos com limpeza atrasada`, s: esc(apRuim.length === 1 ? apRuim[0].t : apRuim.slice(0, 3).map(x => x.nome).join(", ")), aparelho: apRuim.length === 1 ? apRuim[0].id : "*" });
+  for (const x of aparelhosAv.filter(x => x.ic === "🛡️")) itens.push({ cor: "#d28e05", ic: "🛡️", t: esc(x.nome), s: esc(x.t), aparelho: x.id });
   if (saude?.dias != null && saude.dias >= 7) itens.push({ cor: "#00a888", ic: "⚖️", t: "Hora de se pesar", s: `Última pesagem há ${saude.dias} dias`, saude: true });
   return itens;
 }
@@ -137,6 +142,8 @@ function desenharImportante() {
     else if (x.abrir) location.hash = "#/p/" + x.abrir;
     else if (x.lancar) import("./lancar.js").then(m => m.abrirLancar(x.lancar));
     else if (x.saude) import("./saude.js").then(m => m.novaPesagem());
+    else if (x.aparelho === "*") location.hash = "#/aparelhos";
+    else if (x.aparelho) import("./aparelhos.js").then(m => m.abrirFicha(x.aparelho));
   }));
 }
 
@@ -456,6 +463,7 @@ export function mostrar() {
   import("./filmes.js").then(m => m.mostrar());
   import("./anotacoes.js").then(m => m.mostrar());
   import("./compras.js").then(m => m.mostrar());
+  import("./aparelhos.js").then(m => m.mostrar());
   X.mostrar();
   clearInterval(relogio);
   relogio = setInterval(() => { if (!document.hidden && !$("#aba-inicio").hidden) carregarTempo(); }, 10 * 60 * 1000);
@@ -528,6 +536,7 @@ const DETALHE = {
     }
     if (S) { const falta = Array.from({ length: 7 }, (_, i) => somaDias(h, -i - 1)).filter(d => !S.caixa.some(c => c.dia === d));
       if (falta.length) partes.push(sec("🧾 Suco Verde sem fechamento", lista(falta.map(d => linhaL("🧾", `${diaSem(d)} ${dm(d)}`, "caixa não lançado", `<button type="button" class="ini-link" data-dt-fech="${d}">lançar</button>`))))); }
+    if (aparelhosAv.length) partes.push(sec("🔌 Aparelhos", lista(aparelhosAv.map(x => linhaL(x.ic, esc(x.nome), esc(x.t), `<button type="button" class="ini-link" data-ap-id="${esc(x.id)}">abrir ›</button>`, x.ruim ? "dt-atrasada" : "dt-breve")))));
     if (saude?.medicoes?.length) partes.push(sec("⚖️ Saúde", lista([linhaL("⚖️", `Última pesagem: ${String(saude.medicoes[0].peso).replace(".", ",")} kg`, `${dm(saude.medicoes[0].data)} · há ${saude.dias} dias`)])));
     janela("📌 Importante hoje", partes.join("") || vazio("✓ Tudo em dia."), "#e66767");
   },
@@ -609,6 +618,7 @@ const DETALHE = {
   "ini-compras"() { import("./compras.js").then(m => janela("🛒 Lista de compras", m.detalhes(), "#00a888")); },
   "ini-notas"() { import("./anotacoes.js").then(m => m.abrir()); },
   "ini-filmes"() { import("./filmes.js").then(m => janela("🎬 Filmes e séries", m.detalhes(), "#ffb020")); },
+  "ini-aparelhos"() { import("./aparelhos.js").then(m => { const j = janela("🔌 Aparelhos · resumo", m.detalhes(), "#4aa3ff"); j.corpo.addEventListener("click", e => { const b = e.target.closest("[data-ap-id]"); if (b) j.fechar(); }); }); },
   "ini-saude"() { import("./saude.js").then(m => janela("⚖️ Saúde · histórico", m.detalhes(), "#00a888")); }
 };
 Object.assign(DETALHE, X.DETALHES);
@@ -622,7 +632,7 @@ function agendaJanela(n, titulo) {
 }
 
 // Tocar no card (fora de botões e links) abre a janela; Enter no card focado também
-const INTERATIVO = "button,a,input,select,textarea,label,form,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item,.nt-mini,.lc-pags,.lc-abas,.lc-nav," + X.INTERATIVO;
+const INTERATIVO = "button,a,input,select,textarea,label,form,[data-dia],[data-casa],[data-hab],.cal-grade,.fm-item,.nt-mini,.lc-pags,.lc-abas,.lc-nav,.ae-item," + X.INTERATIVO;
 document.addEventListener("click", e => {
   const dtm = e.target.closest("[data-dt-manut]"); if (dtm) { abrirManut(dtm.dataset.dtManut); return; }
   const dtf = e.target.closest("[data-dt-fech]"); if (dtf) { import("./lancar.js").then(m => m.abrirLancar({ destino: "sucoverde", tipo: "fechamento", data: dtf.dataset.dtFech })); return; }
