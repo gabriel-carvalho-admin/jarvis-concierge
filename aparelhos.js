@@ -24,13 +24,18 @@ export const TIPOS = [
   ["fritadeira", "🍟", "Fritadeira elétrica", 0, "cozinha"], ["micro", "♨️", "Micro-ondas", 0, "cozinha"],
   ["tv", "📺", "Televisão", 0, "tvsom"], ["som", "🔊", "Caixa de som", 0, "tvsom"],
   ["notebook", "💻", "Notebook", 365, "info"], ["monitor", "🖥️", "Monitor", 0, "info"], ["tablet", "📲", "Tablet", 0, "info"], ["celular", "📱", "Celular", 0, "info"], ["powerbank", "🔋", "Power bank", 0, "info"],
-  ["inversor", "☀️", "Inversor solar", 180, "energia"], ["lavar", "🧺", "Máquina de lavar", 90, "outros"], ["outro", "🔌", "Outro", 0, "outros"]
+  ["placas", "🔆", "Placas solares", 180, "energia"], ["inversor", "☀️", "Inversor solar", 180, "energia"], ["lavar", "🧺", "Máquina de lavar", 90, "outros"], ["outro", "🔌", "Outro", 0, "outros"]
 ];
 // Categorias para separar os aparelhos (ordem em que aparecem)
 export const CATEGORIAS = [["clima", "❄️", "Climatização"], ["frio", "🧊", "Refrigeração"], ["cozinha", "🍳", "Cozinha"], ["tvsom", "📺", "TV e som"],
   ["info", "💻", "Informática e celulares"], ["energia", "☀️", "Energia solar"], ["outros", "🔌", "Outros"]];
 const CAT = Object.fromEntries(CATEGORIAS.map(([k, ic, nome], i) => [k, { ic, nome, i }]));
 const catDe = a => (TIPOS.find(t => t[0] === a.tipo) || TIPOS.at(-1))[4];
+// Placas solares: quantidade × watts de cada placa = potência do sistema
+const kwp = a => a.qtd > 0 && a.watts > 0 ? a.qtd * a.watts / 1000 : 0;
+const kwpTxt = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kWp";
+const solarTxt = a => a.tipo === "placas" && (a.qtd || a.watts) ? `${a.qtd || "?"} placa${a.qtd === 1 ? "" : "s"}${a.watts ? ` de ${a.watts} W` : ""}${kwp(a) ? ` = ${kwpTxt(kwp(a))}` : ""}` : "";
+const anosTxt = m => m % 12 ? m + " meses" : m / 12 + (m === 12 ? " ano" : " anos");
 const TIPO = Object.fromEntries(TIPOS.map(([k, ic, nome, dias, cat]) => [k, { ic, nome, dias, cat }]));
 const tipoDe = a => TIPO[a.tipo] || TIPO.outro;
 const LOCAIS = ["Casa", "Dilcar", "Suco Verde", "Frutaí"];
@@ -85,10 +90,11 @@ export function situacao(a) {
     const ate = somaMeses(a.compra, a.garantiaMeses), falta = entre(h, ate);
     gar = { ate, falta, st: falta < 0 ? "vencida" : falta <= 30 ? "acabando" : "ok", t: falta < 0 ? `Garantia acabou em ${dmy(ate)}` : `Garantia até ${dmy(ate)}` };
   }
+  const efic = a.tipo === "placas" && a.compra && a.garantiaEficienciaAnos > 0 ? somaMeses(a.compra, a.garantiaEficienciaAnos * 12) : "";
   // Garantia de serviço: último reparo/manutenção com prazo de garantia ainda valendo
   const gs = evs.find(e => e.tipo !== "limpeza" && e.garantiaDias > 0 && entre(h, somaDias(e.data, e.garantiaDias)) >= 0);
   const ano = h.slice(0, 4);
-  return { ultLimp, ultServ, limp, gar, garServ: gs ? somaDias(gs.data, gs.garantiaDias) : "",
+  return { ultLimp, ultServ, limp, gar, efic, garServ: gs ? somaDias(gs.data, gs.garantiaDias) : "",
     total: evs.reduce((s, e) => s + custoEv(e), 0), ano: evs.filter(e => e.data.startsWith(ano)).reduce((s, e) => s + custoEv(e), 0),
     urg: limp?.st === "atrasada" ? 0 : gar?.st === "acabando" ? 1 : limp?.st === "breve" ? 2 : limp?.st === "registrar" ? 3 : 4 };
 }
@@ -114,7 +120,7 @@ function desenhar() {
   if (estado !== "ok") { c.innerHTML = cab + `<p class="ini-mut">${estado === "sem-login" ? "Seus aparelhos ficam na conta do Meu Financeiro. Entre nele neste aparelho." : "Não deu para carregar agora (" + esc(erro) + ")."}</p>`; return; }
   if (!itens.length) {
     c.innerHTML = cab + `<div class="ae-vazio"><p>Cadastre ar-condicionado, geladeiras, freezers, TVs, notebook… e guarde a nota fiscal, a garantia, as limpezas e cada conserto com as peças trocadas.</p>
-      <div class="ae-sug">${["ar", "geladeira", "freezer", "cervejeira", "tv", "notebook", "inversor", "outro"].map(k => `<button type="button" data-ap-novo="${k}">${TIPO[k].ic} ${TIPO[k].nome}</button>`).join("")}</div></div>`;
+      <div class="ae-sug">${["ar", "geladeira", "freezer", "cervejeira", "tv", "notebook", "placas", "inversor", "outro"].map(k => `<button type="button" data-ap-novo="${k}">${TIPO[k].ic} ${TIPO[k].nome}</button>`).join("")}</div></div>`;
     return;
   }
   const sit = new Map(itens.map(a => [a.id, situacao(a)])), ano = hoje().slice(0, 4);
@@ -144,7 +150,8 @@ function tile(a, s) {
     <span class="ae-topo"><span class="ae-ic" aria-hidden="true">${t.ic}</span><span class="ae-nome"><b>${esc(a.nome)}</b><small>${esc([a.local, a.marca].filter(Boolean).join(" · ") || t.nome)}</small></span>${a.arquivos?.length ? `<i class="ae-clipe" title="Tem nota fiscal ou anexo" aria-label="tem anexo">📎</i>` : ""}</span>
     ${s.limp ? `<span class="ae-linha ${corSt(s.limp.st)}">🧽 ${s.limp.t}${s.ultLimp ? `<small>última em ${dmy(s.ultLimp)}</small>` : ""}</span>` : ""}
     ${u ? `<span class="ae-linha">${EV[u.tipo][0]} ${EV[u.tipo][1]} em ${dmy(u.data)}${custoEv(u) ? ` · ${brl(custoEv(u))}` : ""}<small>${esc((u.pecas || []).map(p => p.nome).filter(Boolean).join(", ") || u.descricao || "")}</small></span>` : ""}
-    ${s.gar ? `<span class="ae-linha ${corSt(s.gar.st)}">🛡️ ${s.gar.t}</span>` : a.compra ? `<span class="ae-linha ae-mut">🛒 Comprado em ${dmy(a.compra)}</span>` : ""}
+    ${solarTxt(a) ? `<span class="ae-linha ae-solar">🔆 ${solarTxt(a)}</span>` : ""}
+    ${s.gar ? `<span class="ae-linha ${corSt(s.gar.st)}">🛡️ ${s.gar.t}${s.efic ? `<small>eficiência garantida até ${dmy(s.efic)}</small>` : ""}</span>` : a.compra ? `<span class="ae-linha ae-mut">🛒 Comprado em ${dmy(a.compra)}</span>` : ""}
     ${s.total ? `<span class="ae-total">Gasto em manutenção: <b>${brl(s.total)}</b></span>` : ""}
   </button>`;
 }
@@ -192,7 +199,7 @@ export function abrirFicha(id) {
     j.f.querySelector(".lz-cab b").innerHTML = `${t.ic} ${esc(a.nome)}`;
     const pecas = a.eventos.flatMap(e => (e.pecas || []).filter(p => p.nome).map(p => ({ ...p, data: e.data })));
     j.corpo.innerHTML = `
-      <p class="ae-sub">${esc([t.nome, a.local, a.marca, a.modelo].filter(Boolean).join(" · "))}${a.serie ? ` · nº de série ${esc(a.serie)}` : ""}</p>
+      <p class="ae-sub">${esc([t.nome, a.local, a.marca, a.modelo, solarTxt(a)].filter(Boolean).join(" · "))}${a.serie ? ` · nº de série ${esc(a.serie)}` : ""}</p>
       <div class="ae-acoes">
         <button type="button" class="lz-pri" data-f-ev="limpeza">🧽 Registrar limpeza</button>
         <button type="button" class="lz-sec" data-f-ev="reparo">🛠️ Manutenção ou reparo</button>
@@ -201,7 +208,7 @@ export function abrirFicha(id) {
       </div>
       <div class="dt-kpis">
         <div><small>Limpeza</small><b class="${s.limp ? corSt(s.limp.st) : ""}">${s.ultLimp ? dmy(s.ultLimp) : "—"}</b><small>${s.ultLimp ? `há ${tempoTxt(entre(s.ultLimp, hoje()))}` : "nenhuma registrada"}${s.limp?.prox ? ` · próxima ${dmy(s.limp.prox)}` : a.limpezaDias ? "" : " · sem lembrete"}</small></div>
-        <div><small>Garantia</small><b class="${s.gar ? corSt(s.gar.st) : ""}">${s.gar ? (s.gar.falta >= 0 ? "até " + dmy(s.gar.ate) : "vencida") : "—"}</b><small>${s.gar ? (s.gar.falta >= 0 ? `faltam ${tempoTxt(s.gar.falta)} · ${a.garantiaMeses} meses` : `acabou em ${dmy(s.gar.ate)}`) : a.compra ? "sem prazo informado" : "informe a data de compra"}${s.garServ ? ` · serviço na garantia até ${dmy(s.garServ)}` : ""}</small></div>
+        <div><small>Garantia</small><b class="${s.gar ? corSt(s.gar.st) : ""}">${s.gar ? (s.gar.falta >= 0 ? "até " + dmy(s.gar.ate) : "vencida") : "—"}</b><small>${s.gar ? (s.gar.falta >= 0 ? `faltam ${tempoTxt(s.gar.falta)} · ${anosTxt(a.garantiaMeses)}` : `acabou em ${dmy(s.gar.ate)}`) : a.compra ? "sem prazo informado" : "informe a data de compra"}${s.efic ? ` · eficiência até ${dmy(s.efic)}` : ""}${s.garServ ? ` · serviço na garantia até ${dmy(s.garServ)}` : ""}</small></div>
         <div><small>Compra</small><b>${a.compra ? dmy(a.compra) : "—"}</b><small>${[a.valor ? brl(a.valor) : "", a.loja, a.compra ? `há ${tempoTxt(entre(a.compra, hoje()))}` : ""].filter(Boolean).map(esc).join(" · ") || "não informada"}</small></div>
         <div><small>Gasto em manutenção</small><b>${brl(s.total)}</b><small>${a.eventos.filter(e => e.tipo !== "limpeza").length} serviço(s) · ${a.eventos.filter(e => e.tipo === "limpeza" || e.limpou).length} limpeza(s)</small></div>
       </div>
@@ -248,7 +255,7 @@ function formAparelho(a = null, tipoIni = "") {
   a = a || { tipo: tipoIni || "ar", local: localStorage.getItem("jarvis.apLocal") || "Casa", limpezaDias: TIPO[tipoIni || "ar"]?.dias || 0, eventos: [] };
   let tipo = a.tipo;
   const locais = [...new Set([...LOCAIS, ...itens.map(x => x.local).filter(Boolean)])];
-  const GAR = [0, 3, 6, 12, 18, 24, 36, 60];
+  const GAR = [0, 3, 6, 12, 18, 24, 36, 60, 120, 144, 180, 240, 300];
   const j = modal(novo ? "Novo aparelho" : "Editar aparelho", `<form class="lz-corpo ae-form" novalidate>
       <div class="ae-tipos" role="radiogroup" aria-label="Tipo">${CATEGORIAS.map(([c, , cn]) => `<span class="ae-tcat">${cn}</span>` + TIPOS.filter(t => t[4] === c).map(([k, ic, nm]) => `<button type="button" role="radio" data-t="${k}" aria-checked="${tipo === k}"><span aria-hidden="true">${ic}</span>${nm}</button>`).join("")).join("")}</div>
       <div class="lz-grade">
@@ -258,12 +265,21 @@ function formAparelho(a = null, tipoIni = "") {
         <label class="lz-campo"><span>Modelo</span><input name="modelo" maxlength="60" autocomplete="off" placeholder="Ex.: Dual Inverter 12.000 BTUs" value="${esc(a.modelo || "")}"></label>
         <label class="lz-campo"><span>Nº de série (opcional)</span><input name="serie" maxlength="60" autocomplete="off" value="${esc(a.serie || "")}"></label>
       </div>
+      <div class="ae-solar-ed" data-solar${tipo === "placas" ? "" : " hidden"}>
+        <h4 class="ae-h">🔆 Placas</h4>
+        <div class="lz-grade">
+          <label class="lz-campo"><span>Quantidade de placas</span><input name="qtd" inputmode="numeric" placeholder="Ex.: 12" value="${a.qtd || ""}"></label>
+          <label class="lz-campo"><span>Watts de cada placa</span><input name="watts" inputmode="numeric" placeholder="Ex.: 550" value="${a.watts || ""}"></label>
+          <label class="lz-campo"><span>Garantia de eficiência (anos)</span><input name="eficiencia" inputmode="numeric" placeholder="Ex.: 25" value="${a.garantiaEficienciaAnos || ""}"></label>
+          <p class="ae-dica ae-kwp" data-kwp></p>
+        </div>
+      </div>
       <h4 class="ae-h">🛒 Compra e garantia</h4>
       <div class="lz-grade">
         <label class="lz-campo"><span>Comprado em</span><input name="compra" type="date" max="${hoje()}" value="${esc(a.compra || "")}"></label>
         <label class="lz-campo"><span>Valor pago (R$)</span><input name="valor" inputmode="decimal" placeholder="0,00" value="${valorTxt(a.valor)}"></label>
         <label class="lz-campo"><span>Loja</span><input name="loja" maxlength="60" autocomplete="off" placeholder="Ex.: Magazine Luiza" value="${esc(a.loja || "")}"></label>
-        <label class="lz-campo"><span>Garantia</span><select name="garantia">${[...new Set([...GAR, a.garantiaMeses || 0])].sort((x, y) => x - y).map(m => `<option value="${m}"${(a.garantiaMeses || 0) === m ? " selected" : ""}>${m ? (m % 12 ? m + " meses" : m / 12 + (m === 12 ? " ano" : " anos")) : "Sem garantia / não sei"}</option>`).join("")}<option value="outro">Outro prazo…</option></select></label>
+        <label class="lz-campo"><span>Garantia</span><select name="garantia">${[...new Set([...GAR, a.garantiaMeses || 0])].sort((x, y) => x - y).map(m => `<option value="${m}"${(a.garantiaMeses || 0) === m ? " selected" : ""}>${m ? anosTxt(m) : "Sem garantia / não sei"}</option>`).join("")}<option value="outro">Outro prazo…</option></select></label>
         <label class="lz-campo" data-gar-outro hidden><span>Garantia (meses)</span><input name="garMeses" inputmode="numeric" placeholder="Ex.: 15"></label>
         <p class="ae-dica lz-largo" data-gar-fim></p>
       </div>
@@ -287,6 +303,9 @@ function formAparelho(a = null, tipoIni = "") {
     p.textContent = falta >= 0 ? `Garantia até ${dmy(ate)} (faltam ${tempoTxt(falta)}).` : `A garantia acabou em ${dmy(ate)}.`;
   };
   pintarGar();
+  const pintarKwp = () => { const v = kwp({ qtd: Math.round(numBR(form.qtd.value)), watts: Math.round(numBR(form.watts.value)) });
+    j.f.querySelector("[data-kwp]").textContent = v ? `Potência total: ${kwpTxt(v)}` : "A garantia do produto vai logo abaixo; a de eficiência (geração) costuma ser de 25 anos."; };
+  pintarKwp(); form.qtd.addEventListener("input", pintarKwp); form.watts.addEventListener("input", pintarKwp);
   form.garantia.addEventListener("change", pintarGar); form.compra.addEventListener("input", pintarGar); form.garMeses.addEventListener("input", pintarGar);
   form.valor.addEventListener("blur", () => { form.valor.value = valorTxt(numBR(form.valor.value)); });
   j.f.addEventListener("click", async e => {
@@ -296,6 +315,7 @@ function formAparelho(a = null, tipoIni = "") {
       j.f.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-checked", b === t));
       if (+form.limpeza.value === (TIPO[antes]?.dias || 0) || novo) form.limpeza.value = String(TIPO[tipo].dias);
       if (!form.nome.value.trim() || form.nome.value === TIPO[antes]?.nome) form.nome.value = TIPO[tipo].nome;
+      j.f.querySelector("[data-solar]").hidden = tipo !== "placas";
       return;
     }
     const ap = e.target.closest("[data-apagar]");
@@ -318,7 +338,8 @@ function formAparelho(a = null, tipoIni = "") {
     const eventos = (a.eventos || []).slice();
     if (novo && form.ultLimpeza?.value) eventos.push({ id: novoId("e"), tipo: "limpeza", data: form.ultLimpeza.value, descricao: "", pecas: [], maoObra: 0 });
     const d = { id, nome, tipo, local: form.local.value.trim(), marca: form.marca.value.trim(), modelo: form.modelo.value.trim(), serie: form.serie.value.trim(),
-      compra: form.compra.value, valor: numBR(form.valor.value), loja: form.loja.value.trim(), garantiaMeses: garMeses(), limpezaDias: +form.limpeza.value, obs: form.obs.value.trim(), eventos };
+      compra: form.compra.value, valor: numBR(form.valor.value), loja: form.loja.value.trim(), garantiaMeses: garMeses(), limpezaDias: +form.limpeza.value, obs: form.obs.value.trim(),
+      ...(tipo === "placas" ? { qtd: Math.round(numBR(form.qtd.value)), watts: Math.round(numBR(form.watts.value)), garantiaEficienciaAnos: Math.round(numBR(form.eficiencia.value)) } : { qtd: 0, watts: 0, garantiaEficienciaAnos: 0 }), eventos };
     const b = form.querySelector(".lz-pri"); b.disabled = true; msgEm(form, "Salvando…");
     const r = await pedir("salvar", d);
     if (r.estado !== "salvo") { b.disabled = false; return msgEm(form, "Não salvou: " + r.erro, true); }
@@ -551,7 +572,7 @@ function desenharPagina() {
       const ls = lista.filter(a => catDe(a) === k).sort((x, y) => sit.get(x.id).urg - sit.get(y.id).urg || x.nome.localeCompare(y.nome));
       if (!ls.length) return "";
       const tot = ls.reduce((s, a) => s + sit.get(a.id).total, 0);
-      return `<section class="ae-cat"><h2><span aria-hidden="true">${ic}</span> ${esc(nm)} <small>${ls.length}</small>${tot ? `<em>${brl(tot)} em manutenção</em>` : ""}</h2><div class="ae-grade">${ls.map(a => tile(a, sit.get(a.id))).join("")}</div></section>`;
+      return `<section class="ae-cat"><h2><span aria-hidden="true">${ic}</span> ${esc(nm)} <small>${ls.length}</small>${k === "energia" && ls.some(kwp) ? `<small class="ae-solar">🔆 ${kwpTxt(ls.reduce((x, y) => x + kwp(y), 0))}</small>` : ""}${tot ? `<em>${brl(tot)} em manutenção</em>` : ""}</h2><div class="ae-grade">${ls.map(a => tile(a, sit.get(a.id))).join("")}</div></section>`;
     }).join("") : `<p class="ini-mut">Nenhum aparelho encontrado${q ? ` para "${esc(busca.trim())}"` : ""}.</p>`}`;
 }
 export function mostrarPagina() { ponte(); desenharPagina(); }
