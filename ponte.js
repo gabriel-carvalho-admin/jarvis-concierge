@@ -421,7 +421,8 @@ function limparAparelho(d) {
     pecas: (Array.isArray(e.pecas) ? e.pecas : []).slice(0, 30).map(p => ({ nome: txt(p.nome, 80), valor: n(p.valor) })).filter(p => p.nome || p.valor),
     maoObra: n(e.maoObra), garantiaDias: Math.min(3650, Math.round(n(e.garantiaDias))) })).filter(e => e.data);
   return { nome: txt(d.nome, 80), tipo: txt(d.tipo, 20) || "outro", local: txt(d.local, 40), marca: txt(d.marca, 40), modelo: txt(d.modelo, 60), serie: txt(d.serie, 60),
-    compra: diaOk(d.compra || "") ? d.compra : "", valor: n(d.valor), loja: txt(d.loja, 60), garantiaMeses: Math.min(240, Math.round(n(d.garantiaMeses))),
+    compra: diaOk(d.compra || "") ? d.compra : "", valor: n(d.valor), loja: txt(d.loja, 60), garantiaMeses: Math.min(360, Math.round(n(d.garantiaMeses))),
+    qtd: Math.min(10000, Math.round(n(d.qtd))), watts: Math.min(5000, Math.round(n(d.watts))), garantiaEficienciaAnos: Math.min(50, Math.round(n(d.garantiaEficienciaAnos))),
     limpezaDias: Math.min(3650, Math.round(n(d.limpezaDias))), obs: txt(d.obs, 2000), eventos, editado: Date.now() };
 }
 function modoAparelhos(F, db, u) {
