@@ -1288,3 +1288,4 @@ html.nt-on{overflow:hidden}html.nt-on .ferr,html.nt-on #flut{display:none!import
 @media (max-width:560px){.lg-fundo{align-items:center;padding:12px}.lz.lg{border-radius:20px;padding-bottom:18px}}
 .cfg-conta .cfg-google+.cfg-google,#cfg-conta .cfg-google+.cfg-google{margin-top:8px}
 .ae-solar{color:#f2c94c}
+.ae-cat h2{flex-wrap:wrap;row-gap:6px}.ae-cat h2 small.ae-solar{text-transform:none;letter-spacing:0;white-space:nowrap;color:#f2c94c}
