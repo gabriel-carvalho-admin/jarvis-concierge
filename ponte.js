@@ -368,7 +368,7 @@ function modoFilmes(F, db, u) {
 
 // ---------- Anotações (páginas estilo Notion) ----------
 // Fica na conta do Meu Financeiro: users/{uid}/anotacoes (uma página por documento; subpáginas apontam para a mãe em "pai")
-const TIPOS_B = ["p", "h1", "h2", "h3", "ul", "ol", "todo", "toggle", "quote", "callout", "divider", "code", "img", "table", "pagina"];
+const TIPOS_B = ["p", "h1", "h2", "h3", "ul", "ol", "todo", "toggle", "quote", "callout", "divider", "code", "img", "table", "pagina", "evento"];
 function limparBloco(b) {
   const t = TIPOS_B.includes(b?.t) ? b.t : "p";
   const o = { id: txt(b.id, 24) || Math.random().toString(36).slice(2, 10), t, x: String(b.x ?? "").slice(0, 12000) };
@@ -377,14 +377,18 @@ function limparBloco(b) {
   if (t === "callout") o.ic = txt(b.ic, 8) || "💡";
   if (t === "pagina") o.ref = txt(b.ref, 40);
   if (t === "img") o.src = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.src || "") && b.src.length <= 300000 ? b.src : /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(b.src || "") ? String(b.src).slice(0, 600) : "";
-  if (t === "table") o.linhas = (Array.isArray(b.linhas) ? b.linhas : []).slice(0, 60).map(l => (Array.isArray(l) ? l : []).slice(0, 12).map(c => String(c ?? "").slice(0, 1000)));
+  // o Firestore não aceita lista dentro de lista: cada linha da tabela vai como { c: [células] } (desfeito em lerPagina)
+  if (t === "table") o.linhas = (Array.isArray(b.linhas) ? b.linhas : []).slice(0, 60).map(l => (Array.isArray(l) ? l : []).slice(0, 12).map(c => String(c ?? "").slice(0, 1000))).map(c => ({ c }));
+  if (t === "evento") for (const k of ["desp", "rec"]) o[k] = (Array.isArray(b[k]) ? b[k] : []).slice(0, 300).map(l => { const v = Math.round(Number(l?.valor) * 100) / 100;
+    return { id: txt(l?.id, 24) || Math.random().toString(36).slice(2, 10), desc: txt(l?.desc, 120), cat: txt(l?.cat, 40), sub: txt(l?.sub, 40), valor: v > 0 ? Math.min(v, 1e9) : 0, ok: !!l?.ok }; });
   if (b.cor) o.cor = txt(b.cor, 12);
   return o;
 }
+const lerPagina = d => ({ ...d, blocos: (d.blocos || []).map(b => b.linhas ? { ...b, linhas: b.linhas.map(l => l?.c || l) } : b) });
 function modoAnotacoes(F, db, u) {
   const col = F.collection(db, "users", u.uid, "anotacoes");
   F.onSnapshot(F.query(col, F.orderBy("editado", "desc"), F.limit(500)),
-    s => enviar({ estado: "ok", itens: s.docs.map(d => ({ id: d.id, ...d.data() })) }),
+    s => enviar({ estado: "ok", itens: s.docs.map(d => ({ id: d.id, ...lerPagina(d.data()) })) }),
     e => enviar({ estado: "erro", erro: e.code || e.message }));
   addEventListener("message", async e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data?.jarvisNota) return;
