@@ -34,7 +34,9 @@ const catDe = a => (TIPOS.find(t => t[0] === a.tipo) || TIPOS.at(-1))[4];
 // Placas solares: quantidade × watts de cada placa = potência do sistema
 const kwp = a => a.qtd > 0 && a.watts > 0 ? a.qtd * a.watts / 1000 : 0;
 const kwpTxt = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kWp";
-const solarTxt = a => a.tipo === "placas" && (a.qtd || a.watts) ? `${a.qtd || "?"} placa${a.qtd === 1 ? "" : "s"}${a.watts ? ` de ${a.watts} W` : ""}${kwp(a) ? ` = ${kwpTxt(kwp(a))}` : ""}` : "";
+const kwTxt = v => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " kW";
+const invTxt = a => a.tipo === "inversor" && a.kw > 0 ? `Capacidade de ${kwTxt(a.kw)}` : "";
+const solarTxt = a => a.tipo === "inversor" ? invTxt(a) : a.tipo === "placas" && (a.qtd || a.watts) ? `${a.qtd || "?"} placa${a.qtd === 1 ? "" : "s"}${a.watts ? ` de ${a.watts} W` : ""}${kwp(a) ? ` = ${kwpTxt(kwp(a))}` : ""}` : "";
 const anosTxt = m => m % 12 ? m + " meses" : m / 12 + (m === 12 ? " ano" : " anos");
 const TIPO = Object.fromEntries(TIPOS.map(([k, ic, nome, dias, cat]) => [k, { ic, nome, dias, cat }]));
 const tipoDe = a => TIPO[a.tipo] || TIPO.outro;
@@ -150,7 +152,7 @@ function tile(a, s) {
     <span class="ae-topo"><span class="ae-ic" aria-hidden="true">${t.ic}</span><span class="ae-nome"><b>${esc(a.nome)}</b><small>${esc([a.local, a.marca].filter(Boolean).join(" · ") || t.nome)}</small></span>${a.arquivos?.length ? `<i class="ae-clipe" title="Tem nota fiscal ou anexo" aria-label="tem anexo">📎</i>` : ""}</span>
     ${s.limp ? `<span class="ae-linha ${corSt(s.limp.st)}">🧽 ${s.limp.t}${s.ultLimp ? `<small>última em ${dmy(s.ultLimp)}</small>` : ""}</span>` : ""}
     ${u ? `<span class="ae-linha">${EV[u.tipo][0]} ${EV[u.tipo][1]} em ${dmy(u.data)}${custoEv(u) ? ` · ${brl(custoEv(u))}` : ""}<small>${esc((u.pecas || []).map(p => p.nome).filter(Boolean).join(", ") || u.descricao || "")}</small></span>` : ""}
-    ${solarTxt(a) ? `<span class="ae-linha ae-solar">🔆 ${solarTxt(a)}</span>` : ""}
+    ${solarTxt(a) ? `<span class="ae-linha ae-solar">${a.tipo === "inversor" ? "⚡" : "🔆"} ${solarTxt(a)}</span>` : ""}
     ${s.gar ? `<span class="ae-linha ${corSt(s.gar.st)}">🛡️ ${s.gar.t}${s.efic ? `<small>eficiência garantida até ${dmy(s.efic)}</small>` : ""}</span>` : a.compra ? `<span class="ae-linha ae-mut">🛒 Comprado em ${dmy(a.compra)}</span>` : ""}
     ${s.total ? `<span class="ae-total">Gasto em manutenção: <b>${brl(s.total)}</b></span>` : ""}
   </button>`;
@@ -265,6 +267,12 @@ function formAparelho(a = null, tipoIni = "") {
         <label class="lz-campo"><span>Modelo</span><input name="modelo" maxlength="60" autocomplete="off" placeholder="Ex.: Dual Inverter 12.000 BTUs" value="${esc(a.modelo || "")}"></label>
         <label class="lz-campo"><span>Nº de série (opcional)</span><input name="serie" maxlength="60" autocomplete="off" value="${esc(a.serie || "")}"></label>
       </div>
+      <div class="ae-solar-ed" data-inv${tipo === "inversor" ? "" : " hidden"}>
+        <h4 class="ae-h">☀️ Inversor</h4>
+        <div class="lz-grade">
+          <label class="lz-campo"><span>Capacidade do inversor (kW)</span><input name="kw" inputmode="decimal" placeholder="Ex.: 6 ou 5,5" value="${a.kw ? String(a.kw).replace(".", ",") : ""}"></label>
+        </div>
+      </div>
       <div class="ae-solar-ed" data-solar${tipo === "placas" ? "" : " hidden"}>
         <h4 class="ae-h">🔆 Placas</h4>
         <div class="lz-grade">
@@ -316,6 +324,7 @@ function formAparelho(a = null, tipoIni = "") {
       if (+form.limpeza.value === (TIPO[antes]?.dias || 0) || novo) form.limpeza.value = String(TIPO[tipo].dias);
       if (!form.nome.value.trim() || form.nome.value === TIPO[antes]?.nome) form.nome.value = TIPO[tipo].nome;
       j.f.querySelector("[data-solar]").hidden = tipo !== "placas";
+      j.f.querySelector("[data-inv]").hidden = tipo !== "inversor";
       return;
     }
     const ap = e.target.closest("[data-apagar]");
@@ -339,7 +348,8 @@ function formAparelho(a = null, tipoIni = "") {
     if (novo && form.ultLimpeza?.value) eventos.push({ id: novoId("e"), tipo: "limpeza", data: form.ultLimpeza.value, descricao: "", pecas: [], maoObra: 0 });
     const d = { id, nome, tipo, local: form.local.value.trim(), marca: form.marca.value.trim(), modelo: form.modelo.value.trim(), serie: form.serie.value.trim(),
       compra: form.compra.value, valor: numBR(form.valor.value), loja: form.loja.value.trim(), garantiaMeses: garMeses(), limpezaDias: +form.limpeza.value, obs: form.obs.value.trim(),
-      ...(tipo === "placas" ? { qtd: Math.round(numBR(form.qtd.value)), watts: Math.round(numBR(form.watts.value)), garantiaEficienciaAnos: Math.round(numBR(form.eficiencia.value)) } : { qtd: 0, watts: 0, garantiaEficienciaAnos: 0 }), eventos };
+      ...(tipo === "placas" ? { qtd: Math.round(numBR(form.qtd.value)), watts: Math.round(numBR(form.watts.value)), garantiaEficienciaAnos: Math.round(numBR(form.eficiencia.value)) } : { qtd: 0, watts: 0, garantiaEficienciaAnos: 0 }),
+      kw: tipo === "inversor" ? numBR(form.kw.value) : 0, eventos };
     const b = form.querySelector(".lz-pri"); b.disabled = true; msgEm(form, "Salvando…");
     const r = await pedir("salvar", d);
     if (r.estado !== "salvo") { b.disabled = false; return msgEm(form, "Não salvou: " + r.erro, true); }
@@ -572,7 +582,7 @@ function desenharPagina() {
       const ls = lista.filter(a => catDe(a) === k).sort((x, y) => sit.get(x.id).urg - sit.get(y.id).urg || x.nome.localeCompare(y.nome));
       if (!ls.length) return "";
       const tot = ls.reduce((s, a) => s + sit.get(a.id).total, 0);
-      return `<section class="ae-cat"><h2><span aria-hidden="true">${ic}</span> ${esc(nm)} <small>${ls.length}</small>${k === "energia" && ls.some(kwp) ? `<small class="ae-solar">🔆 ${kwpTxt(ls.reduce((x, y) => x + kwp(y), 0))}</small>` : ""}${tot ? `<em>${brl(tot)} em manutenção</em>` : ""}</h2><div class="ae-grade">${ls.map(a => tile(a, sit.get(a.id))).join("")}</div></section>`;
+      return `<section class="ae-cat"><h2><span aria-hidden="true">${ic}</span> ${esc(nm)} <small>${ls.length}</small>${k === "energia" && ls.some(kwp) ? `<small class="ae-solar">🔆 ${kwpTxt(ls.reduce((x, y) => x + kwp(y), 0))}</small>` : ""}${k === "energia" && ls.some(x => x.tipo === "inversor" && x.kw > 0) ? `<small class="ae-solar">☀️ inversor ${kwTxt(ls.filter(x => x.tipo === "inversor").reduce((x, y) => x + (+y.kw || 0), 0))}</small>` : ""}${tot ? `<em>${brl(tot)} em manutenção</em>` : ""}</h2><div class="ae-grade">${ls.map(a => tile(a, sit.get(a.id))).join("")}</div></section>`;
     }).join("") : `<p class="ini-mut">Nenhum aparelho encontrado${q ? ` para "${esc(busca.trim())}"` : ""}.</p>`}`;
 }
 export function mostrarPagina() { ponte(); desenharPagina(); }
