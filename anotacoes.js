@@ -2,6 +2,8 @@
 // Os dados ficam na conta do Meu Financeiro (users/{uid}/anotacoes), lidos e gravados pela ponte (ponte.html?modo=anotacoes).
 // Editor: "/" abre o menu de blocos; atalhos do Notion ("# ", "- ", "[] ", "> ", "1. ", "```", "---"); arrastar pela alça ⋮⋮.
 
+import * as EV from "./evento.js";
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -39,6 +41,7 @@ const BLOCOS = [
   ["callout", "Destaque", "Caixa com emoji para chamar atenção", "💡", "destaque callout aviso nota"],
   ["quote", "Citação", "Trecho em destaque com barra", "❝", "citacao quote"],
   ["table", "Tabela", "Linhas e colunas simples", "▦", "tabela table planilha"],
+  ["evento", "Lucro do evento", "Despesas de um lado, pagamentos do outro", "💰", "lucro prejuizo evento despesa pagamento planilha financeiro"],
   ["img", "Imagem", "Foto do celular ou do computador", "🖼️", "imagem foto picture"],
   ["code", "Código", "Texto em fonte de máquina", "</>", "codigo code"],
   ["divider", "Divisor", "Linha para separar partes", "—", "divisor linha separador"],
@@ -50,6 +53,7 @@ const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Modelos prontos para começar uma página
 const B = (t, x = "", o = {}) => ({ id: nid(), t, x, ...o });
 const MODELOS = [
+  ["lucro", "💰", "Lucro do evento", () => ({ titulo: "Evento · ", empresa: "dilcar", status: "andamento", tags: ["evento"], blocos: [B("evento", "", EV.novoEvento()), B("h3", "Observações"), B("p")] })],
   ["ata", "🗒️", "Ata de reunião", () => ({ titulo: "Reunião · " + dataLonga(hojeIso()), tags: ["reunião"], data: hojeIso(), blocos: [
     B("callout", "<b>Participantes:</b> ", { ic: "👥" }), B("h2", "Pauta"), B("ul", ""), B("h2", "Decisões"), B("ul", ""), B("h2", "Próximos passos"), B("todo", "Responsável · prazo"), B("divider"), B("toggle", "Anotações soltas", { y: "" })] })],
   ["diario", "📔", "Diário do dia", () => ({ titulo: "Diário · " + dataLonga(hojeIso()), tags: ["diário"], data: hojeIso(), empresa: "pessoal", blocos: [
@@ -125,7 +129,9 @@ const trilha = id => { const out = []; let p = pags.get(id), n = 0; while (p && 
 const tituloDe = p => p?.titulo?.trim() || "Sem título";
 const iconeDe = p => p?.icone || "📄";
 const textoPuro = html => { const t = document.createElement("template"); t.innerHTML = String(html || "").replace(/<br>/g, " "); return t.content.textContent; };
-const resumo = p => (p.blocos || []).filter(b => TEXTUAIS.has(b.t) && b.x).map(b => (b.t === "todo" ? (b.c ? "☑ " : "☐ ") : "") + textoPuro(b.x)).join(" · ").slice(0, 140);
+const blocosEv = p => (p?.blocos || []).filter(b => b.t === "evento");
+const todosEv = () => [...pags.values()].flatMap(blocosEv);
+const resumo = p => (p.blocos || []).filter(b => b.t === "evento" ? EV.resumoEvento(b) : TEXTUAIS.has(b.t) && b.x).map(b => b.t === "evento" ? EV.resumoEvento(b) : (b.t === "todo" ? (b.c ? "☑ " : "☐ ") : "") + textoPuro(b.x)).join(" · ").slice(0, 140);
 
 function novaPagina(o = {}) {
   const p = { id: nid(), titulo: "", icone: "", capa: "", pai: "", fav: false, larga: false, tags: [], status: "", empresa: "", data: "", blocos: [B("p")], criado: Date.now(), editado: Date.now(), _novo: true, ...o };
@@ -207,11 +213,13 @@ function montar() {
         <button type="button" class="nt-bt nt-bt-lado" data-a="lado" aria-label="Mostrar páginas" title="Páginas">☰</button>
         <nav class="nt-trilha" aria-label="Caminho"></nav>
         <span class="nt-salvo" aria-live="polite"></span>
+        <button type="button" class="nt-bt ev-bt" data-a="ev-painel" hidden>📊 Resultado</button>
         <button type="button" class="nt-bt" data-a="fav" aria-label="Favoritar" title="Favoritar">☆</button>
         <button type="button" class="nt-bt" data-a="menu-pag" aria-label="Mais opções" title="Mais opções">⋯</button>
         <button type="button" class="nt-bt" data-a="fechar" aria-label="Fechar anotações" title="Voltar ao Jarvis">✕</button>
       </header>
-      <div class="nt-rolo"></div>
+      <div class="ev-abas" role="tablist" aria-label="Partes do evento" hidden>${[["desp", "Despesas"], ["rec", "Pagamentos"], ["res", "Resultado"]].map(([k, n]) => `<button type="button" role="tab" data-ev-aba="${k}">${n}${k === "res" ? " <small></small>" : ""}</button>`).join("")}</div>
+      <div class="nt-corpo"><div class="nt-rolo"></div><aside class="ev-painel" aria-label="Resultado do evento" hidden></aside></div>
     </main>`;
   document.body.append(tela);
   tela.querySelector(".nt-busca input").addEventListener("input", e => { busca = e.target.value; desenharLado(); });
@@ -221,12 +229,13 @@ function montar() {
   tela.addEventListener("pointerdown", arrastarInicio);
   tela.addEventListener("change", mudou);
   tela.addEventListener("paste", colou);
+  tela.addEventListener("toggle", e => { if (e.target.matches?.(".ev-cat")) EV.alternarCategoria(e.target); }, true);
   document.addEventListener("selectionchange", barraFormato);
   estreito.addEventListener("change", () => { ladoAberto = !estreito.matches; tela.classList.toggle("lado-on", ladoAberto); });
 }
 function atualizarTela(forcar) {
   tela.classList.toggle("lado-on", ladoAberto);
-  desenharLado(); desenharTopo();
+  desenharLado(); desenharTopo(); if (!aberta) painelEvento();
   const rolo = tela.querySelector(".nt-rolo");
   if (!aberta) { desenharGaleria(rolo); return; }
   const editando = tela.querySelector(".nt-pag")?.contains(document.activeElement);
@@ -254,7 +263,7 @@ function desenharLado() {
   const arv = tela.querySelector(".nt-arv");
   if (estado !== "ok") { arv.innerHTML = `<p class="nt-lado-msg">${estado === "sem-login" ? "Entre no Meu Financeiro neste aparelho para usar as anotações." : estado === "carregando" ? "Carregando…" : "Sem conexão agora."}</p>`; return; }
   if (busca.trim()) {
-    const q = semAcento(busca.trim()), r = [...pags.values()].filter(p => semAcento(tituloDe(p) + " " + (p.tags || []).join(" ") + " " + resumo(p) + " " + (p.blocos || []).map(b => textoPuro(b.x) + " " + (b.linhas || []).flat().join(" ")).join(" ")).includes(q));
+    const q = semAcento(busca.trim()), r = [...pags.values()].filter(p => semAcento(tituloDe(p) + " " + (p.tags || []).join(" ") + " " + resumo(p) + " " + (p.blocos || []).map(b => textoPuro(b.x) + " " + (b.linhas || []).flat().join(" ") + " " + [...(b.desp || []), ...(b.rec || [])].map(l => `${l.desc} ${l.cat} ${l.sub}`).join(" ")).join(" ")).includes(q));
     arv.innerHTML = `<div class="nt-lado-sec">Resultados (${r.length})</div>` + (r.map(p => item(p, 0, false)).join("") || `<p class="nt-lado-msg">Nada encontrado.</p>`); return;
   }
   const favs = [...pags.values()].filter(p => p.fav);
@@ -315,8 +324,22 @@ function desenharPagina(rolo) {
     <div class="nt-blocos">${(p.blocos || []).map(htmlBloco).join("")}</div>
     <div class="nt-fim" data-a="fim" title="Toque para escrever"></div>
   </article>`;
-  numerar();
+  numerar(); painelEvento();
 }
+// Painel "Resultado" das páginas com o bloco Lucro do evento: ao lado no computador, em aba no celular
+let evAba = "desp", evFechado = localStorage.getItem("jarvis.nt.evPainel") === "0", evT;
+function painelEvento() {
+  clearTimeout(evT);
+  const bl = blocosEv(pag()), tem = !!bl.length, el = tela.querySelector(".ev-painel");
+  tela.classList.toggle("com-ev", tem); tela.classList.toggle("ev-fechado", evFechado); tela.dataset.evVer = evAba;
+  el.hidden = tela.querySelector(".ev-abas").hidden = tela.querySelector(".ev-bt").hidden = !tem;
+  if (!tem) { el.innerHTML = ""; return; }
+  tela.querySelector(".ev-bt").setAttribute("aria-pressed", String(!evFechado));
+  tela.querySelectorAll("[data-ev-aba]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.evAba === evAba)));
+  tela.querySelector("[data-ev-aba=res] small").textContent = EV.rotuloAba(bl);
+  EV.desenharPainel(el, bl);
+}
+function mudouEvento(b, el) { EV.atualizarTotais(el, b); salvar(aberta); clearTimeout(evT); evT = setTimeout(painelEvento, 200); }
 function htmlBloco(b) {
   const tx = (cls = "", ph = "Digite / para ver os blocos") => `<div class="nt-tx ${cls}" contenteditable="true" spellcheck="${b.t !== "code"}" data-ph="${ph}">${b.t === "code" ? esc(textoPuro(b.x)) : limpar(b.x)}</div>`;
   let dentro;
@@ -334,6 +357,7 @@ function htmlBloco(b) {
     case "table": { const L = b.linhas?.length ? b.linhas : [["", ""], ["", ""]];
       dentro = `<div class="nt-tab-rolo"><table class="nt-tab"><tbody>${L.map((l, i) => `<tr>${l.map((c, j) => `<${i ? "td" : "th"} contenteditable="true" data-cel="${i},${j}"${i ? "" : ` data-ph="Coluna ${j + 1}"`}>${esc(c)}</${i ? "td" : "th"}>`).join("")}</tr>`).join("")}</tbody></table></div>
         <div class="nt-tab-bts"><button type="button" data-tab="+l">+ Linha</button><button type="button" data-tab="+c">+ Coluna</button><button type="button" data-tab="-l">− Linha</button><button type="button" data-tab="-c">− Coluna</button></div>`; break; }
+    case "evento": dentro = EV.htmlEvento(b, todosEv()); break;
     case "pagina": { const s = pags.get(b.ref); dentro = s ? `<button type="button" class="nt-sublink" data-ir="${esc(s.id)}"><span>${esc(iconeDe(s))}</span><u>${esc(tituloDe(s))}</u></button>` : `<span class="nt-sublink apagada">📄 Página apagada</span>`; break; }
     default: dentro = tx();
   }
@@ -361,7 +385,7 @@ function inserirDepois(refId, b, focar = true) {
   const p = pag(), i = refId ? idx(refId) : p.blocos.length - 1; p.blocos.splice(i + 1, 0, b);
   const ref = refId && blocoEl(refId), novo = document.createElement("div"); novo.innerHTML = htmlBloco(b);
   if (ref) ref.after(novo.firstChild); else tela.querySelector(".nt-blocos").append(novo.firstChild);
-  numerar(); salvar(p.id); tirarComecar(); if (focar) focarBloco(b.id, 0); return b;
+  numerar(); salvar(p.id); tirarComecar(); if (b.t === "evento") painelEvento(); if (focar) focarBloco(b.id, 0); return b;
 }
 function trocarEl(b) { const el = blocoEl(b.id), t = document.createElement("div"); t.innerHTML = htmlBloco(b); el.replaceWith(t.firstChild); numerar(); }
 function converter(b, tipo, focar = true) {
@@ -369,16 +393,18 @@ function converter(b, tipo, focar = true) {
   b.t = tipo;
   if (tipo === "todo") b.c = !!b.c; if (tipo === "toggle") b.y ||= ""; if (tipo === "callout") b.ic ||= "💡";
   if (tipo === "table") b.linhas ||= [["", "", ""], ["", "", ""], ["", "", ""]];
+  if (tipo === "evento" && !b.desp) { Object.assign(b, EV.novoEvento()); b.x = ""; }
   if (tipo === "code") b.x = esc(textoPuro(b.x));
   trocarEl(b); salvar(aberta);
   if (tipo === "divider") { const nb = pag().blocos[idx(b.id) + 1]; if (nb && TEXTUAIS.has(nb.t)) focarBloco(nb.id, 0); else inserirDepois(b.id, B("p")); }
   else if (tipo === "img") blocoEl(b.id)?.querySelector("[data-img]")?.click();
   else if (focar) focarBloco(b.id, tipo === "table" ? 0 : "fim");
+  if (tipo === "evento") { painelEvento(); blocoEl(b.id).querySelector(".ev-desc")?.focus(); }
 }
 function apagarBloco(id, focarAnterior = true) {
   const p = pag(), i = idx(id); if (i < 0) return;
   const ant = p.blocos.slice(0, i).reverse().find(x => TEXTUAIS.has(x.t));
-  p.blocos.splice(i, 1); blocoEl(id)?.remove();
+  const [fora] = p.blocos.splice(i, 1); blocoEl(id)?.remove(); if (fora.t === "evento") painelEvento();
   if (!p.blocos.length) { inserirDepois(null, B("p")); return; }
   numerar(); salvar(p.id); if (focarAnterior && ant) focarBloco(ant.id, "fim");
 }
@@ -404,11 +430,15 @@ function clique(e) {
   const mda = t.closest("[data-modelo-aqui]"); if (mda) { aplicarModelo(pag(), mda.dataset.modeloAqui); atualizarTela(true); return; }
   const tx = t.closest("[data-tag-x]"); if (tx) { pag().tags.splice(+tx.dataset.tagX, 1); salvar(aberta); desenharPagina(tela.querySelector(".nt-rolo")); return; }
   const tb = t.closest("[data-tab]"); if (tb) { mexerTabela(tb); return; }
+  const ea = t.closest("[data-ev-aba]"); if (ea) { evAba = ea.dataset.evAba; painelEvento(); if (evAba !== "res") tela.querySelector(".ev")?.scrollIntoView({ block: "start" }); else tela.querySelector(".ev-painel").scrollTop = 0; return; }
+  const em = t.closest("[data-ev-mais]"); if (em) { const { b, el } = blocoDe(em); if (EV.adicionarLinha(em.closest("[data-lado]"), b, todosEv())) mudouEvento(b, el); return; }
+  const exl = t.closest("[data-ev-x]"); if (exl) { const { b, el } = blocoDe(exl); if (EV.apagarLinha(exl, b)) mudouEvento(b, el); return; }
   const a = t.closest("[data-a]")?.dataset.a;
   if (!a) return;
   const p = pag();
   if (a === "fechar") fechar();
   else if (a === "lado") { ladoAberto = !ladoAberto; tela.classList.toggle("lado-on", ladoAberto); }
+  else if (a === "ev-painel") { evFechado = !evFechado; localStorage.setItem("jarvis.nt.evPainel", evFechado ? "0" : "1"); painelEvento(); }
   else if (a === "galeria") irPara(null);
   else if (a === "nova") { if (estado !== "ok") return; irPara(novaPagina().id); }
   else if (a === "fav" && p) { p.fav = !p.fav; salvar(p.id); desenharTopo(); desenharLado(); }
@@ -423,6 +453,7 @@ function clique(e) {
 }
 function mudou(e) {
   const t = e.target, p = pag(); if (!p) return;
+  if (t.matches("[data-ev]")) { const { b, el } = blocoDe(t); if (EV.editar(t, b, todosEv(), true)) mudouEvento(b, el); return; }
   if (t.matches(".nt-chk")) { const { b, el } = blocoDe(t); b.c = t.checked; el.classList.toggle("feito", b.c); salvar(p.id); }
   else if (t.matches("[data-prop]")) { p[t.dataset.prop] = t.value; salvar(p.id); const m = t.dataset.prop === "status" ? STATUS : t.dataset.prop === "empresa" ? EMPRESAS : null; if (m) t.style.setProperty("--c", m[t.value]?.[1] || "transparent"); }
   else if (t.matches("[data-img]")) lerImagem(t);
@@ -432,6 +463,7 @@ function digitou(e) {
   if (t.matches(".nt-titulo")) { p.titulo = t.textContent.replace(/\n/g, " ").slice(0, 200); salvar(p.id); desenharTopo(); clearTimeout(digitou.l); digitou.l = setTimeout(desenharLado, 400); return; }
   if (t.matches(".nt-tag-in")) return;
   const { b, el } = blocoDe(t); if (!b) return;
+  if (t.matches("[data-ev]")) { if (EV.editar(t, b, todosEv(), false)) mudouEvento(b, el); return; }
   if (t.matches("td,th")) { const [i, j] = t.dataset.cel.split(",").map(Number); b.linhas[i][j] = t.textContent.slice(0, 1000); salvar(p.id); return; }
   if (t.matches(".nt-tg-corpo")) { b.y = limpar(t.innerHTML); salvar(p.id); return; }
   if (!t.matches(".nt-tx")) return;
@@ -455,6 +487,12 @@ function digitou(e) {
 function tirarPrefixo(el, n) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); r.setEnd(s.anchorNode, s.anchorOffset); r.deleteContents(); }
 function tecla(e) {
   const t = e.target;
+  if (t.matches("[data-ev]")) {
+    if (e.key === "Escape") { e.preventDefault(); t.blur(); }
+    else if (e.key === "Enter" && t.matches(".ev-desc,.ev-valor")) { e.preventDefault(); const li = t.closest("li");
+      if (t.matches(".ev-desc")) li.querySelector(".ev-valor").focus(); else if (li.nextElementSibling) li.nextElementSibling.querySelector(".ev-desc").focus(); else li.closest("[data-lado]").querySelector("[data-ev-mais]").click(); }
+    return;
+  }
   if (e.key === "Escape") { if (barra || tela.querySelector(".nt-pop")) { fecharPop(); e.preventDefault(); return; } if (t.isContentEditable) { t.blur(); return; } fechar(); return; }
   if (barra && ["ArrowDown", "ArrowUp", "Enter", "Tab"].includes(e.key)) { e.preventDefault(); if (e.key === "Enter" || e.key === "Tab") escolherBarra(); else moverBarra(e.key === "ArrowDown" ? 1 : -1); return; }
   if (t.matches(".nt-titulo")) { if (e.key === "Enter" || (e.key === "ArrowDown" && caretEm(t) === t.textContent.length)) { e.preventDefault(); const p = pag(), pri = p.blocos[0]; if (pri && TEXTUAIS.has(pri.t)) focarBloco(pri.id, 0); else { const nb = B("p"); p.blocos.unshift(nb); desenharPagina(tela.querySelector(".nt-rolo")); focarBloco(nb.id, 0); } } return; }
@@ -660,7 +698,7 @@ function apagarPagina(p) {
 function comoTexto(p) {
   let n = 0; return `${p.icone ? p.icone + " " : ""}${tituloDe(p)}\n\n` + p.blocos.map(b => { const t = textoPuro(b.x); if (b.t !== "ol") n = 0;
     return { h1: "# " + t, h2: "## " + t, h3: "### " + t, ul: "• " + t, ol: ++n + ". " + t, todo: (b.c ? "☑ " : "☐ ") + t, toggle: "▸ " + t + (b.y ? "\n   " + textoPuro(b.y) : ""), quote: "> " + t, callout: (b.ic || "💡") + " " + t,
-      divider: "———", code: t, img: "[imagem] " + t, table: (b.linhas || []).map(l => l.join(" | ")).join("\n"), pagina: "📄 " + tituloDe(pags.get(b.ref)) }[b.t] ?? t; }).join("\n");
+      divider: "———", code: t, img: "[imagem] " + t, table: (b.linhas || []).map(l => l.join(" | ")).join("\n"), evento: b.t === "evento" ? EV.textoEvento(b) : "", pagina: "📄 " + tituloDe(pags.get(b.ref)) }[b.t] ?? t; }).join("\n");
 }
 function avisar(t) { const a = document.createElement("div"); a.className = "nt-aviso"; a.textContent = t; tela.append(a); setTimeout(() => a.remove(), 2200); }
 
